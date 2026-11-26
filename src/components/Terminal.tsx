@@ -6,10 +6,11 @@ import { SearchAddon } from "@xterm/addon-search";
 import { SerializeAddon } from "@xterm/addon-serialize";
 import { LigaturesAddon } from "@xterm/addon-ligatures";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
+import { invoke } from "@tauri-apps/api/core";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 
 import { backend, isDesktop } from "@/lib/backend";
-import { parseOsc7, parseOsc99, parseTitleCwd, posixCd, remoteIntegrationLine } from "@/lib/cwd";
+import { parseOsc7, parseOsc99, parseTitleCwd, posixCd, remoteIntegrationLine, shQuote } from "@/lib/cwd";
 import { terminalRegistry } from "@/lib/terminalRegistry";
 import { THEMES, fontStack, type ThemeName } from "@/lib/themes";
 import { useSettingsStore, type Settings } from "@/store/settingsStore";
@@ -81,6 +82,17 @@ function bufferLines(term: XTerm, scope: "all" | "screen"): string[] {
   }
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
   return lines;
+}
+
+/** `wsl.exe` (with or without arguments / folder) as a local shell. */
+function isWslShell(shell: string | undefined): boolean {
+  return !!shell && /(^|[\\/])wsl(\.exe)?(\s|$)/i.test(shell.trim());
+}
+
+/** `C:\Users\…` → `/mnt/c/Users/…` for programs running inside WSL. */
+function wslPath(path: string): string {
+  const m = /^([a-zA-Z]):\\(.*)$/.exec(path);
+  return m ? `/mnt/${m[1].toLowerCase()}/${m[2].replace(/\\/g, "/")}` : path;
 }
 
 /**
@@ -203,6 +215,27 @@ export function Terminal({ tab, visible, focused }: TerminalProps) {
     };
     term.parser.registerOscHandler(7, (data) => report(parseOsc7(data), true));
     term.parser.registerOscHandler(9, (data) => report(parseOsc99(data), true));
+    // OSC 52: a program sets the clipboard. Apps that grab the mouse (Claude Code,
+    // vim/tmux with mouse on) draw their own selection and copy it this way, since
+    // xterm's selection is unavailable to them. Clipboard reads ("?") are refused.
+    term.parser.registerOscHandler(52, (data) => {
+      const payload = data.slice(data.indexOf(";") + 1).replace(/\s/g, "");
+      if (!payload || payload === "?" || payload.length > 8 * 1024 * 1024) return true;
+      let text: string;
+      try {
+        text = new TextDecoder().decode(Uint8Array.from(atob(payload), (c) => c.charCodeAt(0)));
+      } catch {
+        return true; // not base64
+      }
+      navigator.clipboard.writeText(text).then(
+        () => setNotice({ text: "클립보드에 복사됨" }),
+        (e) => {
+          console.warn("clipboard write failed", e);
+          setNotice({ text: "복사 실패" });
+        },
+      );
+      return true;
+    });
     if (tab.target.type === "ssh") {
       term.parser.registerOscHandler(0, (data) => report(parseTitleCwd(data), false));
       term.parser.registerOscHandler(2, (data) => report(parseTitleCwd(data), false));
@@ -251,11 +284,42 @@ export function Terminal({ tab, visible, focused }: TerminalProps) {
     };
     const paste = async () => {
       try {
+        if (await pasteImage()) return;
         const text = await navigator.clipboard.readText();
         if (text) term.paste(text);
       } catch (e) {
         console.warn("clipboard read failed", e);
       }
+    };
+    /**
+     * Clipboard holds only an image (e.g. a screenshot): save it where the
+     * terminal's programs can read it — SFTP upload for SSH, temp file for
+     * local shells — and paste the path instead. Returns false if no image.
+     */
+    const pasteImage = async (): Promise<boolean> => {
+      const items = await navigator.clipboard.read().catch(() => []);
+      const item = items.find((i) => i.types.some((t) => t.startsWith("image/")));
+      // Images copied from a browser also carry text; then the text is what's meant.
+      if (!item || items.some((i) => i.types.includes("text/plain"))) return false;
+      const type = item.types.find((t) => t.startsWith("image/"))!;
+      const bytes = new Uint8Array(await (await item.getType(type)).arrayBuffer());
+      const ssh = tab.target.type === "ssh";
+      setNotice({ text: ssh ? "이미지 업로드 중…" : "이미지 저장 중…" });
+      try {
+        const headers: Record<string, string> = { "x-ext": type.slice(6).replace("jpeg", "jpg") };
+        if (ssh) headers["x-conn-id"] = connIdRef.current;
+        let path = await invoke<string>("clip_save_image", bytes, { headers });
+        const shell = tab.target.type === "local" ? tab.target.shell || useSettingsStore.getState().defaultShell : "";
+        if (!ssh && isWslShell(shell)) path = wslPath(path);
+        // POSIX shells (SSH, WSL) get single quotes; Windows shells double quotes.
+        term.paste(path.startsWith("/") ? shQuote(path) : `"${path}"`);
+        setNotice({ text: "이미지 경로 붙여넣음" });
+      } catch (e) {
+        console.warn("clipboard image paste failed", e);
+        setNotice({ text: `이미지 붙여넣기 실패: ${String(e)}` });
+      }
+      term.focus();
+      return true;
     };
 
     term.attachCustomKeyEventHandler((e) => {
@@ -264,9 +328,13 @@ export function Terminal({ tab, visible, focused }: TerminalProps) {
       if (ctrl && e.shiftKey) {
         switch (e.code) {
           case "KeyC":
+            e.preventDefault();
             copySelection();
             return false;
           case "KeyV":
+            // Returning false alone doesn't cancel the key: WebView2 would then run its own
+            // Ctrl+Shift+V ("paste as plain text") into xterm's textarea — a second paste.
+            e.preventDefault();
             void paste();
             return false;
           case "KeyF":
@@ -336,10 +404,20 @@ export function Terminal({ tab, visible, focused }: TerminalProps) {
       }
     };
     container.addEventListener("contextmenu", onContextMenu);
+    // The right button belongs to copy/paste above. Without this, a program that
+    // grabs the mouse (Claude Code, vim, htop…) also receives the click through
+    // xterm's mouse reporting and may act on it too — e.g. paste a second time.
+    const swallowRightButton = (e: MouseEvent) => {
+      if (e.button === 2) e.stopPropagation();
+    };
+    container.addEventListener("mousedown", swallowRightButton, true);
+    container.addEventListener("mouseup", swallowRightButton, true);
 
     return () => {
       disposables.forEach((d) => d.dispose());
       container.removeEventListener("contextmenu", onContextMenu);
+      container.removeEventListener("mousedown", swallowRightButton, true);
+      container.removeEventListener("mouseup", swallowRightButton, true);
     };
   }, [ready, tab.id, reconnectTab]);
 

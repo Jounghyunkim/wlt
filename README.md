@@ -24,7 +24,7 @@ Windows x64용 경량 터미널 (PuTTY 대체). 로컬 셸(PowerShell / cmd / WS
 
 ## 주요 기능
 
-- **터미널**: 로컬 셸 자동 감지, SSH(비밀번호 · 개인 키 · SSH 에이전트), WebGL 렌더링, 한글·합자 지원, 검색, PuTTY식 우클릭 복사/붙여넣기
+- **터미널**: 로컬 셸 자동 감지, SSH(비밀번호 · 개인 키 · SSH 에이전트), WebGL 렌더링, 한글·합자 지원, 검색, PuTTY식 우클릭 복사/붙여넣기, 마우스를 쓰는 프로그램(Claude Code 등)의 복사(OSC 52), 클립보드 이미지 붙여넣기(SSH는 SFTP 업로드 후 경로 입력)
 - **탭 · 화면 분할 (VS Code 방식)**: 탭을 끌어 상하좌우 분할, 연결을 유지한 채 창 사이 이동, 탭 복제·잠금·이름 변경, 전체 텍스트 복사, 탭별 글꼴 확대(`Ctrl`+스크롤)
 - **작업 표시줄 · 파일 탐색기**: 로컬 PC / 서버(SFTP) 파일 관리, 업로드·다운로드, Windows 탐색기에서 끌어다 놓기, 서버 파일을 로컬 앱으로 편집하면 저장 시 자동 업로드
 - **세션 히스토리**: 앱을 종료할 때 열려 있던 탭을 기록해 두고, 다음에 클릭하면 같은 셸·서버에 다시 연결해 마지막 폴더로 이동 + 이전 화면 표시 + 탐색기 동기화 (셸 통합으로 현재 폴더 추적). 옵션으로 직접 닫은 탭도 저장하고 30분간 살려 두어 그대로 이어서 작업
@@ -147,7 +147,7 @@ cd src-tauri && cargo test --lib
 결과물:
 
 - 실행 파일: `src-tauri/target/release/wlt.exe` (같은 폴더의 `WebView2Loader.dll` 필요)
-- 설치 파일: `src-tauri/target/release/bundle/nsis/WLT_0.1.0_x64-setup.exe`
+- 설치 파일: `src-tauri/target/release/bundle/nsis/WLT_4.0.0_x64-setup.exe`
 
 > WLT가 실행 중이면 `wlt.exe`·`WebView2Loader.dll`을 덮어쓸 수 없어 빌드가 `os error 5/32`로 실패합니다. 창을 닫고 빌드하거나, 실행 중인 파일의 이름을 바꾼 뒤(예: `wlt.old.exe`) 빌드하세요. Windows는 실행 중인 파일의 이름 변경은 허용합니다.
 

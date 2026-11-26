@@ -87,7 +87,7 @@ export function Sidebar(props: SidebarProps) {
     >
       <ResizeHandle side={side} />
       {view === "explorer" ? <ExplorerView /> : view === "history" ? <HistoryView /> : view === "search" ? <SearchView /> : <TerminalsView {...props} />}
-      <p className="text-muted-foreground border-t px-3 py-1.5 text-[11px]">WLT v0.1.0 · by JohnnyStudio</p>
+      <p className="text-muted-foreground border-t px-3 py-1.5 text-[11px]">WLT v4.0.0 · by JohnnyStudio</p>
     </aside>
   );
 }
