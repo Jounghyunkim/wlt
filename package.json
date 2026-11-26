@@ -1,7 +1,7 @@
 {
   "name": "wlt",
   "private": true,
-  "version": "0.3.2",
+  "version": "4.1.0",
   "author": "JohnnyStudio",
   "type": "module",
   "scripts": {

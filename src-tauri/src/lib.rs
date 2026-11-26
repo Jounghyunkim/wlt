@@ -1,3 +1,4 @@
+mod clipimage;
 mod commands;
 mod credentials;
 mod files;
@@ -94,6 +95,7 @@ pub fn run() {
             notes::note_read_image,
             files::fs_open,
             files::fs_reveal,
+            clipimage::clip_save_image,
         ])
         .build(context)
         .expect("error while building tauri application")
@@ -103,6 +105,7 @@ pub fn run() {
                 use tauri::Manager;
                 app.state::<state::TerminalManager>().close_all();
                 app.state::<logger::LogManager>().stop_all();
+                clipimage::cleanup_local();
             }
         });
 }

@@ -24,7 +24,7 @@ const CLICK_GAP_MS = 800;
 
 /** "About" popup for WLT and JohnnyStudio, opened from Johnny in the activity bar. */
 export function AboutDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const [version, setVersion] = useState("0.3.2");
+  const [version, setVersion] = useState("4.1.0");
   const [copied, setCopied] = useState(false);
   /** Easter egg: keep clicking the JohnnyStudio logo. */
   const [hidden, setHidden] = useState(false);

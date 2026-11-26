@@ -1,6 +1,6 @@
 [package]
 name = "wlt"
-version = "0.3.2"
+version = "4.1.0"
 description = "WLT - lightweight SSH / local terminal for Windows"
 authors = ["JohnnyStudio"]
 edition = "2021"

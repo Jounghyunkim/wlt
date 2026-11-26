@@ -415,6 +415,8 @@ async fn io_loop(
     for task in forward_tasks {
         task.abort();
     }
+    // Pasted clipboard images live only as long as the session that received them.
+    app.state::<SftpManager>().remove_clips(&id).await;
     let _ = handle
         .disconnect(Disconnect::ByApplication, "", "en")
         .await;

@@ -44,6 +44,8 @@ pub struct FsEntry {
 pub struct SftpManager {
     handles: Mutex<HashMap<String, Arc<SshHandle>>>,
     sessions: tokio::sync::Mutex<HashMap<String, Arc<SftpSession>>>,
+    /// Clipboard images uploaded into each session (see clipimage.rs), removed when it ends.
+    clip_files: Mutex<HashMap<String, Vec<String>>>,
 }
 
 impl SftpManager {
@@ -60,6 +62,47 @@ impl SftpManager {
         self.handles.lock().unwrap().remove(id);
         if let Some(sftp) = self.sessions.lock().await.remove(id) {
             let _ = sftp.close().await;
+        }
+    }
+
+    /// Uploads a pasted clipboard image to the remote temp folder (`/tmp`, else the
+    /// home folder) as an owner-only file and returns its remote path.
+    pub async fn upload_clip(&self, id: &str, name: &str, data: &[u8]) -> Result<String, String> {
+        let sftp = self.session(id).await?;
+        let dir = if sftp.try_exists("/tmp").await.unwrap_or(false) {
+            "/tmp".to_string()
+        } else {
+            sftp.canonicalize(".").await.map_err(sftp_err)?
+        };
+        let path = if dir.ends_with('/') { format!("{dir}{name}") } else { format!("{dir}/{name}") };
+        // /tmp is shared with every user: create it 0600 in one step (never overwrite).
+        let mut attrs = russh_sftp::protocol::FileAttributes::empty();
+        attrs.permissions = Some(0o600);
+        let flags = OpenFlags::CREATE | OpenFlags::EXCLUDE | OpenFlags::WRITE;
+        let mut file = sftp
+            .open_with_flags_and_attributes(path.clone(), flags, attrs)
+            .await
+            .map_err(sftp_err)?;
+        let written = async {
+            file.write_all(data).await?;
+            file.shutdown().await
+        }
+        .await;
+        self.clip_files.lock().unwrap().entry(id.to_string()).or_default().push(path.clone());
+        written.map_err(sftp_err)?;
+        Ok(path)
+    }
+
+    /// Deletes the clipboard images uploaded into session `id`. Call while the SSH
+    /// connection is still up; each removal gives up after a few seconds.
+    pub async fn remove_clips(&self, id: &str) {
+        let paths = self.clip_files.lock().unwrap().remove(id).unwrap_or_default();
+        if paths.is_empty() {
+            return;
+        }
+        let Some(sftp) = self.sessions.lock().await.get(id).cloned() else { return };
+        for path in paths {
+            let _ = tokio::time::timeout(Duration::from_secs(3), sftp.remove_file(path)).await;
         }
     }
 
