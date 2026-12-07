@@ -34,6 +34,8 @@ export interface TerminalTab {
   fontSize?: number;
   /** Theme for this tab only (tab menu); unset = the theme from settings. */
   theme?: ThemeName;
+  /** Icon picked in the tab menu: `brand:<key>` or an emoji (lib/tabIcons.ts); unset = the default icon. */
+  icon?: string;
   /** Editor tabs: unsaved changes (the tab shows ● and closing asks first). */
   dirty?: boolean;
   /** Editor tabs: place to scroll to and select (e.g. a search result); `at` makes repeats distinct. */
@@ -48,6 +50,21 @@ export interface EditorReveal {
   length: number;
   at: number;
 }
+
+/** Per-tab extras carried over when a tab is reopened (history, workspace presets). */
+export type TabExtra = Pick<TerminalTab, "fontSize" | "restore" | "theme" | "icon">;
+
+/** A tab to open as part of a saved workspace (see workspaceStore). */
+export interface WorkspaceTabSpec {
+  title: string;
+  target: TabTarget;
+  extra?: TabExtra;
+}
+
+/** Split tree of a saved workspace; `T` is what a tab is stored as. */
+export type WorkspaceNode<T = WorkspaceTabSpec> =
+  | { type: "group"; tabs: T[]; active: number }
+  | { type: "split"; direction: "row" | "column"; ratio: number; first: WorkspaceNode<T>; second: WorkspaceNode<T> };
 
 type CloseHook = (tab: TerminalTab, parked: boolean) => void;
 const closeHooks = new Set<CloseHook>();
@@ -188,7 +205,7 @@ interface TabState {
     title: string,
     target: TabTarget,
     split?: SplitSide,
-    extra?: Pick<TerminalTab, "fontSize" | "restore" | "theme">,
+    extra?: TabExtra,
   ) => string;
   /** Opens a new session to the same target, next to the tab or in a new group on `split`. */
   duplicateTab: (id: string, split?: SplitSide) => void;
@@ -204,6 +221,14 @@ interface TabState {
   unparkTab: (id: string, split?: SplitSide) => void;
   setCwd: (id: string, cwd: string) => void;
   setDirty: (id: string, dirty: boolean) => void;
+  /** `undefined` = the default icon again. */
+  setTabIcon: (id: string, icon: string | undefined) => void;
+  /**
+   * Replaces the screen with a saved workspace: closes the open tabs (as
+   * `closeTab` would — locked ones and unsaved editors the user keeps stay,
+   * moved into the first pane), then opens the workspace's tabs in its split layout.
+   */
+  loadWorkspace: (node: WorkspaceNode) => void;
   /** `undefined` = follow the theme from settings again. */
   setTabTheme: (id: string, theme: ThemeName | undefined) => void;
   /** Opens a file in the built-in editor, or focuses the tab where it's already open. */
@@ -339,6 +364,50 @@ export const useTabStore = create<TabState>()((set, get) => ({
         groups: { ...s.groups, [focused.id]: { ...focused, tabIds: [...focused.tabIds, id], activeTabId: id } },
       };
     }),
+
+  setTabIcon: (id, icon) => set((s) => ({ tabs: s.tabs.map((t) => (t.id === id ? { ...t, icon } : t)) })),
+
+  loadWorkspace: (node) => {
+    for (const t of get().tabs) if (!t.parkedAt) get().closeTab(t.id);
+    set((s) => {
+      // Tabs that stayed open, in their on-screen order.
+      const kept: string[] = [];
+      const collect = (n: LayoutNode) => {
+        if (n.type === "group") kept.push(...(s.groups[n.groupId]?.tabIds ?? []));
+        else (collect(n.first), collect(n.second));
+      };
+      collect(s.layout);
+
+      const added: TerminalTab[] = [];
+      const groups: Record<string, TabGroup> = {};
+      const build = (n: WorkspaceNode): LayoutNode => {
+        if (n.type === "split") {
+          return { type: "split", id: newId(), direction: n.direction, ratio: n.ratio, first: build(n.first), second: build(n.second) };
+        }
+        const tabs = n.tabs.map<TerminalTab>((spec) => ({
+          id: newId(),
+          title: spec.title,
+          target: spec.target,
+          status: "connecting",
+          generation: 0,
+          locked: false,
+          ...spec.extra,
+        }));
+        added.push(...tabs);
+        const group: TabGroup = {
+          id: newId(),
+          tabIds: tabs.map((t) => t.id),
+          activeTabId: tabs[Math.min(Math.max(n.active, 0), tabs.length - 1)]?.id ?? null,
+        };
+        groups[group.id] = group;
+        return { type: "group", groupId: group.id };
+      };
+      const layout = build(node);
+      const first = groups[firstGroupId(layout)];
+      groups[first.id] = { ...first, tabIds: [...kept, ...first.tabIds], activeTabId: first.activeTabId ?? kept[0] ?? null };
+      return { tabs: [...s.tabs, ...added], groups, layout, focusedGroupId: first.id };
+    });
+  },
 
   setTabTheme: (id, theme) => set((s) => ({ tabs: s.tabs.map((t) => (t.id === id ? { ...t, theme } : t)) })),
 

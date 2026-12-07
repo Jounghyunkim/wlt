@@ -2,8 +2,11 @@ import { useMemo, useState } from "react";
 import {
   ChevronRight,
   Copy,
+  LayoutGrid,
   Pencil,
   Plus,
+  RefreshCw,
+  Save,
   Search,
   Server,
   SquareTerminal,
@@ -13,6 +16,7 @@ import { ExplorerView } from "@/components/explorer/ExplorerView";
 import { HistoryView } from "@/components/history/HistoryView";
 import { NotesView } from "@/components/notes/NotesView";
 import { SearchView } from "@/components/search/SearchView";
+import { RenameInput } from "./TabBar";
 import { ViewHeader } from "./ViewHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,6 +33,8 @@ import {
   orderShells,
   useSettingsStore,
 } from "@/store/settingsStore";
+import { useTabStore } from "@/store/tabStore";
+import { presetTabs, useWorkspaceStore, type WorkspacePreset } from "@/store/workspaceStore";
 
 /** Below the middle of a list row: the dragged item goes after it, otherwise before. */
 function dropsAfter(el: HTMLElement, y: number) {
@@ -98,7 +104,7 @@ export function Sidebar(props: SidebarProps) {
       ) : (
         <TerminalsView {...props} />
       )}
-      <p className="text-muted-foreground border-t px-3 py-1.5 text-[11px]">WLT v0.3.1 · by JohnnyStudio</p>
+      <p className="text-muted-foreground border-t px-3 py-1.5 text-[11px]">WLT v0.3.2 · by JohnnyStudio</p>
     </aside>
   );
 }
@@ -195,8 +201,139 @@ function TerminalsView({ shells, onOpenShell, onConnect, onNewSession, onEditSes
             <ShellItem key={sh.command} shell={sh} onOpen={() => onOpenShell(sh)} />
           ))}
         </div>
+
+        <WorkspacePresets />
       </ScrollArea>
     </>
+  );
+}
+
+/** Saved tab arrangements: click to open one, the save button keeps the current screen. */
+function WorkspacePresets() {
+  const presets = useWorkspaceStore((s) => s.presets);
+  const hasTerminal = useTabStore((s) => s.tabs.some((t) => !t.parkedAt && t.target.type !== "editor"));
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  const save = () => {
+    // Saved under a default name, which is then open for typing a better one.
+    const preset = useWorkspaceStore.getState().saveCurrent();
+    if (preset) setEditingId(preset.id);
+  };
+
+  return (
+    <>
+      <SectionTitle
+        action={
+          <Hint label={hasTerminal ? "현재 탭 구성을 프리셋으로 저장" : "저장하려면 터미널 탭을 먼저 여세요"}>
+            {/* aria-disabled, not disabled: a disabled button would not show the hint. */}
+            <Button
+              variant="ghost"
+              size="iconSm"
+              className={cn("-my-1.5 -mr-2", !hasTerminal && "opacity-50")}
+              aria-label="현재 탭 구성을 프리셋으로 저장"
+              aria-disabled={!hasTerminal}
+              onClick={() => hasTerminal && save()}
+            >
+              <Save />
+            </Button>
+          </Hint>
+        }
+      >
+        워크스페이스 프리셋
+      </SectionTitle>
+      <div className="px-2 pb-4">
+        {presets.length === 0 && (
+          <p className="text-muted-foreground px-2 py-1 text-xs">
+            열어 둔 탭과 분할 배치를 저장해 두고 한 번에 다시 엽니다.
+          </p>
+        )}
+        {presets.map((p) => (
+          <PresetItem
+            key={p.id}
+            preset={p}
+            editing={editingId === p.id}
+            canOverwrite={hasTerminal}
+            onEdit={() => setEditingId(p.id)}
+            onEditDone={(name) => {
+              if (name !== null) useWorkspaceStore.getState().rename(p.id, name);
+              setEditingId(null);
+            }}
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
+interface PresetItemProps {
+  preset: WorkspacePreset;
+  editing: boolean;
+  canOverwrite: boolean;
+  onEdit: () => void;
+  onEditDone: (name: string | null) => void;
+}
+
+function PresetItem({ preset, editing, canOverwrite, onEdit, onEditDone }: PresetItemProps) {
+  const tabs = useMemo(() => presetTabs(preset.layout), [preset.layout]);
+  const { load, overwrite, remove } = useWorkspaceStore.getState();
+
+  const open = () => {
+    if (editing) return;
+    const openTabs = useTabStore.getState().tabs.filter((t) => !t.parkedAt).length;
+    if (
+      openTabs &&
+      !confirm(`현재 열린 탭 ${openTabs}개를 닫고 '${preset.name}' 워크스페이스를 불러올까요?\n잠긴 탭은 닫히지 않고 그대로 남습니다.`)
+    ) {
+      return;
+    }
+    load(preset.id);
+  };
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      title={[`${preset.name} — 탭 ${tabs.length}개`, ...tabs.map((t) => `· ${t.title}${t.cwd ? `  (${t.cwd})` : ""}`), "클릭하여 불러오기"].join("\n")}
+      onClick={open}
+      onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && open()}
+      className="group hover:bg-accent focus-visible:bg-accent flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 outline-none"
+    >
+      <LayoutGrid className="size-4 shrink-0 text-violet-400" />
+      {editing ? (
+        <RenameInput initial={preset.name} label="프리셋 이름" onDone={onEditDone} />
+      ) : (
+        <>
+          <span className="min-w-0 flex-1 truncate text-sm">{preset.name}</span>
+          <span className="text-muted-foreground shrink-0 text-[11px] tabular-nums group-focus-within:hidden group-hover:hidden">
+            탭 {tabs.length}
+          </span>
+          <div className="hidden shrink-0 items-center group-focus-within:flex group-hover:flex">
+            <IconAction label="이름 변경" onClick={onEdit}>
+              <Pencil />
+            </IconAction>
+            {canOverwrite && (
+              <IconAction
+                label="현재 탭 구성으로 덮어쓰기"
+                onClick={() => {
+                  if (confirm(`'${preset.name}' 프리셋을 현재 탭 구성으로 덮어쓸까요?`)) overwrite(preset.id);
+                }}
+              >
+                <RefreshCw />
+              </IconAction>
+            )}
+            <IconAction
+              label="삭제"
+              destructive
+              onClick={() => {
+                if (confirm(`'${preset.name}' 프리셋을 삭제할까요?`)) remove(preset.id);
+              }}
+            >
+              <Trash2 />
+            </IconAction>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 

@@ -17,6 +17,7 @@ import {
   Rows2,
   Monitor,
   Server,
+  Smile,
   SquareTerminal,
   TextSelect,
   X,
@@ -46,6 +47,7 @@ import {
 import { Hint } from "@/components/ui/tooltip";
 import type { ShellInfo } from "@/lib/backend";
 import { beginPointerDrag, registerDrop, useDnd } from "@/lib/dnd";
+import { IconPickerDialog, TabIcon } from "@/components/TabIcon";
 import { editorRegistry } from "@/components/editor/EditorPane";
 import { fileIcon } from "@/components/explorer/fileIcon";
 import type { FsEntry } from "@/lib/fs";
@@ -116,9 +118,12 @@ export function TabBar({ groupId, showSidebarToggle, shells, onNewTab, onSplitRi
   const toggleLock = useTabStore((s) => s.toggleLock);
   const renameTab = useTabStore((s) => s.renameTab);
   const [editingTabId, setEditingTabId] = useState<string | null>(null);
+  /** Tab whose icon picker is open. */
+  const [iconTabId, setIconTabId] = useState<string | null>(null);
 
   if (!group) return null;
   const tabs = group.tabIds.map((id) => allTabs.find((t) => t.id === id)).filter((t) => t !== undefined);
+  const iconTab = tabs.find((t) => t.id === iconTabId);
 
   return (
     <div className="bg-sidebar flex h-[30px] shrink-0 items-end border-b">
@@ -152,6 +157,7 @@ export function TabBar({ groupId, showSidebarToggle, shells, onNewTab, onSplitRi
               locked={tab.locked}
               canCloseOthers={tabs.some((t) => t.id !== tab.id && !t.locked)}
               onRename={() => setEditingTabId(tab.id)}
+              onPickIcon={() => setIconTabId(tab.id)}
             >
               <div
                 data-drop="tab"
@@ -183,7 +189,7 @@ export function TabBar({ groupId, showSidebarToggle, shells, onNewTab, onSplitRi
                   />
                 )}
                 {dropBefore === tab.id && <DropMarker />}
-                <Icon className="size-3 shrink-0" />
+                <TabIcon icon={tab.icon} fallback={Icon} className={tab.icon ? "size-3.5" : "size-3"} />
                 {editing ? (
                   <RenameInput
                     initial={tab.title}
@@ -241,12 +247,29 @@ export function TabBar({ groupId, showSidebarToggle, shells, onNewTab, onSplitRi
           <Columns2 />
         </Button>
       </Hint>
+
+      <IconPickerDialog
+        open={!!iconTab}
+        subject={iconTab?.title ?? ""}
+        current={iconTab?.icon}
+        fallback={iconTab?.target.type === "ssh" ? Server : SquareTerminal}
+        onOpenChange={(open) => !open && setIconTabId(null)}
+        onPick={(icon) => iconTab && useTabStore.getState().setTabIcon(iconTab.id, icon)}
+      />
     </div>
   );
 }
 
-/** Inline tab title editor: Enter or blur saves, Esc cancels (`null`). */
-function RenameInput({ initial, onDone }: { initial: string; onDone: (name: string | null) => void }) {
+/** Inline name editor (tab title, workspace preset): Enter or blur saves, Esc cancels (`null`). */
+export function RenameInput({
+  initial,
+  onDone,
+  label = "탭 이름",
+}: {
+  initial: string;
+  onDone: (name: string | null) => void;
+  label?: string;
+}) {
   const ref = useRef<HTMLInputElement>(null);
   const done = useRef(false);
   const finish = (name: string | null) => {
@@ -270,7 +293,7 @@ function RenameInput({ initial, onDone }: { initial: string; onDone: (name: stri
       defaultValue={initial}
       maxLength={64}
       spellCheck={false}
-      aria-label="탭 이름"
+      aria-label={label}
       className="bg-background border-ring min-w-0 flex-1 rounded-sm border px-1 text-xs outline-none"
       onMouseDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
@@ -290,6 +313,7 @@ interface TabMenuProps {
   locked: boolean;
   canCloseOthers: boolean;
   onRename: () => void;
+  onPickIcon: () => void;
   children: React.ReactNode;
 }
 
@@ -355,7 +379,7 @@ function PreviewMenuItem({ tabId }: { tabId: string }) {
 }
 
 /** Right-click menu of a tab. */
-function TabMenu({ tabId, editorPath, locked, canCloseOthers, onRename, children }: TabMenuProps) {
+function TabMenu({ tabId, editorPath, locked, canCloseOthers, onRename, onPickIcon, children }: TabMenuProps) {
   const { duplicateTab, reconnectTab, closeOtherTabs, closeTab, toggleLock, setActiveTab } = useTabStore.getState();
   // Only meaningful when closing a tab keeps it alive in session history.
   const keepsClosedTabs = useSettingsStore((s) => s.historyOnTabClose && s.historyKeepMinutes > 0);
@@ -372,6 +396,13 @@ function TabMenu({ tabId, editorPath, locked, canCloseOthers, onRename, children
           {locked ? <LockOpen /> : <Lock />}
           {locked ? "잠금 해제" : "탭 잠금"}
         </ContextMenuItem>
+        {editorPath === undefined && (
+          // Deferred: a dialog opened while the menu is still closing leaves the page unclickable.
+          <ContextMenuItem onSelect={() => setTimeout(onPickIcon, 0)}>
+            <Smile />
+            탭 아이콘…
+          </ContextMenuItem>
+        )}
         {editorPath === undefined && <TabThemeMenu tabId={tabId} />}
         <ContextMenuSeparator />
         {editorPath !== undefined ? (

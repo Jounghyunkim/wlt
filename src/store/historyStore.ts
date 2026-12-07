@@ -28,6 +28,8 @@ export interface HistoryEntry {
   fontSize?: number;
   /** Per-tab theme (tab menu), if set. */
   theme?: ThemeName;
+  /** Custom tab icon (tab menu), if set. */
+  icon?: string;
   /** A screen snapshot file exists (history.rs). */
   hasSnapshot: boolean;
   /** Set while the tab is kept alive (parked): returning to it is instant. Memory only. */
@@ -51,7 +53,7 @@ const sameTarget = (a: TabTarget, b: TabTarget) =>
     ? (a.shell ?? "") === (b.shell ?? "")
     : a.type === "ssh" && b.type === "ssh" && a.sessionId === b.sessionId;
 
-function stripSecrets(target: TabTarget): TabTarget {
+export function stripSecrets(target: TabTarget): TabTarget {
   if (target.type === "local") return { type: "local", shell: target.shell };
   if (target.type !== "ssh") return target;
   const { password: _p, passphrase: _pp, ...config } = target.config;
@@ -113,6 +115,7 @@ export const useHistoryStore = create<HistoryState>()(
         const tabId = tabs.openTab(entry.title, target, opts?.split, {
           fontSize: entry.fontSize,
           theme: entry.theme,
+          icon: entry.icon,
           restore: {
             snapshotId: entry.hasSnapshot ? entry.id : undefined,
             snapshotAt: entry.closedAt,
@@ -179,6 +182,7 @@ async function record(tab: TerminalTab, parked: boolean) {
     closedAt: Date.now(),
     fontSize: terminalRegistry.get(tab.id)?.fontSize() ?? undefined,
     theme: tab.theme,
+    icon: tab.icon,
     hasSnapshot: false,
     parkedTabId: parked ? tab.id : undefined,
   };

@@ -1,3 +1,4 @@
+import { TabIcon } from "@/components/TabIcon";
 import { useEffect, useMemo, useState } from "react";
 import {
   Columns2,
@@ -179,7 +180,7 @@ function HistoryItem({
           className="group hover:bg-accent focus-visible:bg-accent flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 outline-none"
         >
           <span className="relative shrink-0">
-            <Icon className="text-muted-foreground size-4" />
+            <TabIcon icon={e.icon} fallback={Icon} className="text-muted-foreground size-4" />
             <span
               className={cn(
                 "ring-sidebar absolute -right-0.5 -bottom-0.5 size-2 rounded-full ring-2",
