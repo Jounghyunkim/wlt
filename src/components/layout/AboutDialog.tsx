@@ -19,7 +19,7 @@ const CONTACT = "gadians2001@gmail.com";
 
 /** "About" popup for WLT and JohnnyStudio, opened from Johnny in the activity bar. */
 export function AboutDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const [version, setVersion] = useState("0.1.0");
+  const [version, setVersion] = useState("0.2.0");
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {

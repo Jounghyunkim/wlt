@@ -9,8 +9,13 @@ export type ThemeName =
   | "solarizedLight"
   | "synthwave"
   | "starryNight"
+  | "aurora"
   | "blueprint"
-  | "hanji";
+  | "deepSea"
+  | "sunset"
+  | "hanji"
+  | "cherryBlossom"
+  | "morningSky";
 
 export interface AppTheme {
   label: string;
@@ -85,6 +90,126 @@ const STARRY_NIGHT_BACKDROP = (() => {
   return `${svgUrl(svg)} center bottom / cover no-repeat, #0b1026`;
 })();
 
+/** Northern lights over a dark ridge and a line of pine trees. */
+const AURORA_BACKDROP = (() => {
+  const rand = seeded(23);
+  const stars = Array.from({ length: 90 }, () => {
+    const r = 0.4 + rand() * 1.0;
+    return `<circle cx="${(rand() * 1600).toFixed(1)}" cy="${(rand() * 640).toFixed(1)}" r="${r.toFixed(2)}" fill="#fff" opacity="${(0.2 + rand() * 0.5).toFixed(2)}"/>`;
+  }).join("");
+  let trees = "";
+  for (let x = -10; x < 1620; x += 14 + rand() * 22) {
+    const h = 40 + rand() * 90;
+    const w = h * (0.22 + rand() * 0.08);
+    trees += `<path d="M${x.toFixed(0)} ${(1000 - h - 60).toFixed(0)} L${(x + w).toFixed(0)} 1000 L${(x - w).toFixed(0)} 1000Z"/>`;
+  }
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice">` +
+    `<defs><linearGradient id="sky" x2="0" y2="1"><stop offset="0" stop-color="#030c17"/><stop offset="0.6" stop-color="#08202e"/><stop offset="1" stop-color="#0b2b36"/></linearGradient>` +
+    `<linearGradient id="a1"><stop offset="0" stop-color="#3dffa8" stop-opacity="0"/><stop offset="0.25" stop-color="#3dffa8" stop-opacity="0.45"/><stop offset="0.65" stop-color="#3ff5d2" stop-opacity="0.35"/><stop offset="1" stop-color="#9b6bff" stop-opacity="0"/></linearGradient>` +
+    `<linearGradient id="a2"><stop offset="0" stop-color="#9b6bff" stop-opacity="0"/><stop offset="0.4" stop-color="#b07bff" stop-opacity="0.3"/><stop offset="0.8" stop-color="#3dffa8" stop-opacity="0.3"/><stop offset="1" stop-color="#3dffa8" stop-opacity="0"/></linearGradient>` +
+    `<filter id="b" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="22"/></filter></defs>` +
+    `<rect width="1600" height="1000" fill="url(#sky)"/>${stars}` +
+    `<g filter="url(#b)">` +
+    `<path d="M-60 420 C 260 230, 560 440, 880 280 S 1380 170, 1700 300 L1700 380 C 1400 270, 1180 420, 880 380 S 280 360, -60 520Z" fill="url(#a1)"/>` +
+    `<path d="M-60 230 C 300 120, 640 260, 960 150 S 1420 90, 1700 160 L1700 210 C 1420 150, 1200 250, 960 220 S 320 200, -60 300Z" fill="url(#a2)"/>` +
+    `</g>` +
+    `<path d="M0 860 L200 760 L360 820 L560 700 L760 810 L940 740 L1140 830 L1340 720 L1600 800 L1600 1000 L0 1000Z" fill="#0a1f2b"/>` +
+    `<g fill="#030b12">${trees}</g>` +
+    `</svg>`;
+  return `${svgUrl(svg)} center bottom / cover no-repeat, #06141f`;
+})();
+
+/** Underwater: light shafts, rising bubbles, and a colorful reef along the bottom. */
+const DEEP_SEA_BACKDROP = (() => {
+  const rand = seeded(31);
+  const bubbles = Array.from({ length: 60 }, () => {
+    const r = 1.5 + rand() * 7;
+    return `<circle cx="${(rand() * 1600).toFixed(1)}" cy="${(rand() * 880).toFixed(1)}" r="${r.toFixed(1)}" opacity="${(0.12 + rand() * 0.25).toFixed(2)}"/>`;
+  }).join("");
+  // Branching coral: each branch splits in two until the depth runs out.
+  const coral = (x: number, y: number, a: number, len: number, depth: number): string => {
+    const ex = x + Math.cos(a) * len;
+    const ey = y + Math.sin(a) * len;
+    const seg = `<path d="M${x.toFixed(0)} ${y.toFixed(0)} L${ex.toFixed(0)} ${ey.toFixed(0)}" stroke-width="${(depth * 2.6 + 1.5).toFixed(1)}"/>`;
+    if (depth === 0) return seg;
+    return seg + coral(ex, ey, a - 0.35 - rand() * 0.3, len * 0.72, depth - 1) + coral(ex, ey, a + 0.35 + rand() * 0.3, len * 0.72, depth - 1);
+  };
+  const reef = [
+    { x: 150, c: "#ff6f91", len: 70 },
+    { x: 560, c: "#ffa94d", len: 55 },
+    { x: 1080, c: "#c77dff", len: 65 },
+    { x: 1460, c: "#ff6f91", len: 60 },
+  ]
+    .map(({ x, c, len }) => `<g stroke="${c}" stroke-linecap="round" fill="none" opacity="0.5">${coral(x, 960, -Math.PI / 2, len, 3)}</g>`)
+    .join("");
+  const weeds = Array.from({ length: 9 }, () => {
+    const x = rand() * 1600;
+    const h = 120 + rand() * 160;
+    const sway = 20 + rand() * 25;
+    return `<path d="M${x.toFixed(0)} 1000 q${sway.toFixed(0)} ${(-h / 3).toFixed(0)} 0 ${(-h * 0.66).toFixed(0)} t0 ${(-h * 0.34).toFixed(0)}" stroke-width="${(5 + rand() * 4).toFixed(1)}"/>`;
+  }).join("");
+  const fish = [
+    [1180, 300, 1.4, "#ffd166"],
+    [1250, 340, 1, "#ffd166"],
+    [1215, 380, 1.1, "#ffd166"],
+    [380, 560, 1.3, "#ff8fab"],
+    [440, 600, 0.9, "#ff8fab"],
+  ]
+    .map(([x, y, sc, c]) => `<g transform="translate(${x} ${y}) scale(${sc})" fill="${c}" opacity="0.4"><ellipse rx="14" ry="7"/><path d="M12 0 L24 -7 L24 7Z"/></g>`)
+    .join("");
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice">` +
+    `<defs><linearGradient id="sea" x2="0" y2="1"><stop offset="0" stop-color="#0b4a6b"/><stop offset="0.45" stop-color="#08304d"/><stop offset="1" stop-color="#041526"/></linearGradient>` +
+    `<filter id="b"><feGaussianBlur stdDeviation="14"/></filter></defs>` +
+    `<rect width="1600" height="1000" fill="url(#sea)"/>` +
+    `<g fill="#bdf3ff" filter="url(#b)"><path d="M260 0 L400 0 L720 1000 L520 1000Z" opacity="0.05"/><path d="M620 0 L700 0 L900 1000 L780 1000Z" opacity="0.04"/><path d="M1050 0 L1200 0 L1320 1000 L1120 1000Z" opacity="0.05"/></g>` +
+    `<g fill="none" stroke="#9fe8ff">${bubbles}</g>${fish}` +
+    `<path d="M0 950 Q 200 920 420 945 T 860 940 T 1300 935 T 1600 945 L1600 1000 L0 1000Z" fill="#06202f"/>` +
+    `<g stroke="#2ecc9a" stroke-linecap="round" fill="none" opacity="0.4">${weeds}</g>${reef}` +
+    `</svg>`;
+  return `${svgUrl(svg)} center bottom / cover no-repeat, #062a40`;
+})();
+
+/** Dusk over the sea: purple sky, a half-sunk sun, its reflection, and palm silhouettes. */
+const SUNSET_BACKDROP = (() => {
+  const palm = (x: number, h: number, lean: number) => {
+    const tx = x + lean;
+    const ty = 1000 - h;
+    const trunk = `<path d="M${x} 1000 Q${x + lean * 0.2} ${1000 - h / 2} ${tx} ${ty}" stroke="#12061f" stroke-width="13" fill="none" stroke-linecap="round"/>`;
+    const fronds = [-170, -140, -110, -70, -40, -10, 20]
+      .map((deg) => {
+        const a = (deg * Math.PI) / 180;
+        const len = 110 + Math.abs(Math.sin(a)) * 30;
+        const ex = tx + Math.cos(a) * len;
+        const ey = ty + Math.sin(a) * len + 55; // fronds droop at the tips
+        const [mx, my] = [(tx + ex) / 2, (ty + ey) / 2 - 30];
+        return `<path d="M${tx} ${ty} Q${mx.toFixed(0)} ${(my - 18).toFixed(0)} ${ex.toFixed(0)} ${ey.toFixed(0)} Q${mx.toFixed(0)} ${(my + 10).toFixed(0)} ${tx} ${ty}Z"/>`;
+      })
+      .join("");
+    return `${trunk}<g fill="#12061f">${fronds}</g>`;
+  };
+  const glints = Array.from({ length: 7 }, (_, i) => {
+    const w = 200 - i * 24;
+    return `<rect x="${800 - w / 2}" y="${800 + i * 26}" width="${w}" height="4" rx="2" opacity="${(0.32 - i * 0.035).toFixed(2)}"/>`;
+  }).join("");
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice">` +
+    `<defs><linearGradient id="sky" x2="0" y2="1"><stop offset="0" stop-color="#1b0b3a"/><stop offset="0.4" stop-color="#3a1457"/><stop offset="0.65" stop-color="#7a2c63"/><stop offset="0.78" stop-color="#b84c58"/></linearGradient>` +
+    `<linearGradient id="sea" x2="0" y2="1"><stop offset="0" stop-color="#3a1650"/><stop offset="1" stop-color="#160828"/></linearGradient>` +
+    `<linearGradient id="sun" x2="0" y2="1"><stop offset="0" stop-color="#ffd27a"/><stop offset="1" stop-color="#ff7a59"/></linearGradient>` +
+    `<clipPath id="above"><rect width="1600" height="780"/></clipPath></defs>` +
+    `<rect width="1600" height="780" fill="url(#sky)"/>` +
+    `<circle cx="800" cy="780" r="115" fill="url(#sun)" opacity="0.6" clip-path="url(#above)"/>` +
+    `<rect y="780" width="1600" height="220" fill="url(#sea)"/><g fill="#ffb36b">${glints}</g>` +
+    `<path d="M1180 260 q10 -8 20 0 q10 -8 20 0 M1250 220 q8 -6 16 0 q8 -6 16 0" stroke="#12061f" stroke-width="2.5" fill="none" opacity="0.6"/>` +
+    palm(150, 360, 60) +
+    palm(270, 270, -30) +
+    palm(1460, 330, -55) +
+    `</svg>`;
+  return `${svgUrl(svg)} center bottom / cover no-repeat, #1f0d36`;
+})();
+
 /** Engineering drawing grid: fine 20px lines, stronger every 100px. */
 const BLUEPRINT_BACKDROP = [
   "repeating-linear-gradient(to right, rgba(255,255,255,0.13) 0 1px, transparent 1px 100px)",
@@ -113,6 +238,66 @@ const HANJI_BACKDROP = (() => {
   }).join("");
   const fiberSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480">${fibers}</svg>`;
   return `${svgUrl(fiberSvg)} repeat, ${svgUrl(noise)} repeat, radial-gradient(ellipse at 50% 25%, #f9f4e8 0%, #efe5cf 100%)`;
+})();
+
+/** Pale pink sky, a blossoming branch from the top-right corner, and falling petals. */
+const CHERRY_BLOSSOM_BACKDROP = (() => {
+  const rand = seeded(17);
+  const flower = (x: number, y: number, s: number) => {
+    const rot = rand() * 72;
+    const petals = Array.from(
+      { length: 5 },
+      (_, i) => `<ellipse cx="${x}" cy="${(y - s * 0.55).toFixed(1)}" rx="${(s * 0.4).toFixed(1)}" ry="${(s * 0.58).toFixed(1)}" transform="rotate(${(rot + i * 72).toFixed(0)} ${x} ${y})"/>`,
+    ).join("");
+    return `<g fill="#f6a5bf" opacity="${(0.55 + rand() * 0.25).toFixed(2)}">${petals}<circle cx="${x}" cy="${y}" r="${(s * 0.22).toFixed(1)}" fill="#e2668f"/></g>`;
+  };
+  const blossoms = [
+    [1560, 70, 22], [1470, 95, 26], [1400, 70, 18], [1340, 135, 24], [1290, 105, 16], [1230, 160, 22],
+    [1180, 255, 20], [1240, 225, 16], [1130, 175, 18], [1060, 200, 24], [990, 120, 18], [960, 210, 16],
+    [930, 250, 20], [880, 265, 22], [1530, 230, 20], [1500, 180, 16], [1050, 140, 14],
+  ]
+    .map(([x, y, s]) => flower(x, y, s))
+    .join("");
+  const petals = Array.from({ length: 45 }, () => {
+    const [x, y] = [rand() * 1600, rand() * 1000];
+    return `<ellipse cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" rx="${(5 + rand() * 5).toFixed(1)}" ry="${(3 + rand() * 3).toFixed(1)}" transform="rotate(${(rand() * 180).toFixed(0)} ${x.toFixed(0)} ${y.toFixed(0)})" opacity="${(0.15 + rand() * 0.25).toFixed(2)}"/>`;
+  }).join("");
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMaxYMin slice">` +
+    `<defs><radialGradient id="sky" cx="0.85" cy="0.1" r="1.2"><stop offset="0" stop-color="#fff7fa"/><stop offset="1" stop-color="#fbe6ee"/></radialGradient></defs>` +
+    `<rect width="1600" height="1000" fill="url(#sky)"/>` +
+    `<g stroke="#7a5452" stroke-linecap="round" fill="none" opacity="0.4">` +
+    `<path d="M1620 40 C 1470 70, 1360 140, 1210 165 S 990 205, 880 265" stroke-width="9"/>` +
+    `<path d="M1340 130 C 1300 190, 1250 230, 1180 255" stroke-width="5"/>` +
+    `<path d="M1090 190 C 1060 140, 1020 120, 990 120" stroke-width="4"/>` +
+    `<path d="M1480 75 C 1470 140, 1495 190, 1530 230" stroke-width="5"/>` +
+    `</g>${blossoms}<g fill="#f4a6bd">${petals}</g>` +
+    `</svg>`;
+  return `${svgUrl(svg)} right top / cover no-repeat, #fdf0f4`;
+})();
+
+/** Soft blue morning sky with a hazy sun, drifting clouds, and pale green hills. */
+const MORNING_SKY_BACKDROP = (() => {
+  const cloud = (x: number, y: number, s: number) => {
+    const puffs = [
+      [0, 0, 55], [65, -28, 70], [140, -8, 60], [205, 10, 45], [-55, 14, 42], [80, 18, 60],
+    ]
+      .map(([dx, dy, r]) => `<circle cx="${(x + dx * s).toFixed(0)}" cy="${(y + dy * s).toFixed(0)}" r="${(r * s).toFixed(0)}"/>`)
+      .join("");
+    return `<g fill="#ffffff" opacity="0.8">${puffs}</g>`;
+  };
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice">` +
+    `<defs><linearGradient id="sky" x2="0" y2="1"><stop offset="0" stop-color="#cfe5fa"/><stop offset="0.6" stop-color="#e9f3fc"/><stop offset="1" stop-color="#fbf6ec"/></linearGradient>` +
+    `<radialGradient id="sun"><stop offset="0" stop-color="#fff4cf" stop-opacity="0.95"/><stop offset="1" stop-color="#fff4cf" stop-opacity="0"/></radialGradient>` +
+    `<filter id="b" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="7"/></filter></defs>` +
+    `<rect width="1600" height="1000" fill="url(#sky)"/>` +
+    `<circle cx="260" cy="170" r="220" fill="url(#sun)"/>` +
+    `<g filter="url(#b)">${cloud(1180, 150, 1)}${cloud(560, 260, 0.7)}${cloud(1380, 520, 0.8)}${cloud(120, 600, 0.6)}</g>` +
+    `<path d="M0 860 C 260 780, 520 800, 760 850 S 1260 790, 1600 840 L1600 1000 L0 1000Z" fill="#d3e8d6"/>` +
+    `<path d="M0 930 C 300 870, 640 900, 900 930 S 1380 880, 1600 920 L1600 1000 L0 1000Z" fill="#bfdcc4"/>` +
+    `</svg>`;
+  return `${svgUrl(svg)} center bottom / cover no-repeat, #eef6fd`;
 })();
 
 export const THEMES: Record<ThemeName, AppTheme> = {
@@ -446,6 +631,48 @@ export const THEMES: Record<ThemeName, AppTheme> = {
       warning: "#ffd479",
     },
   },
+  aurora: {
+    label: "Aurora",
+    dark: true,
+    backdrop: AURORA_BACKDROP,
+    terminal: {
+      background: "#06141f",
+      foreground: "#dcf5ee",
+      cursor: "#5effc1",
+      cursorAccent: "#06141f",
+      selectionBackground: "#2c6b6699",
+      black: "#122634",
+      red: "#ff7b8a",
+      green: "#5effc1",
+      yellow: "#f2e58a",
+      blue: "#6fb8ff",
+      magenta: "#b98bff",
+      cyan: "#5ce8e0",
+      white: "#cfe6e2",
+      brightBlack: "#4f6f7d",
+      brightRed: "#ffa3ae",
+      brightGreen: "#97ffd8",
+      brightYellow: "#f8efb3",
+      brightBlue: "#a1d1ff",
+      brightMagenta: "#d4b8ff",
+      brightCyan: "#95f3ee",
+      brightWhite: "#ffffff",
+    },
+    ui: {
+      background: "#06141f",
+      sidebar: "#040f18",
+      card: "#0b1e2b",
+      muted: "#102838",
+      mutedForeground: "#86a9b3",
+      accent: "#173445",
+      border: "#16303f",
+      primary: "#5effc1",
+      primaryForeground: "#06141f",
+      destructive: "#ff7b8a",
+      success: "#5effc1",
+      warning: "#f2e58a",
+    },
+  },
   blueprint: {
     label: "Blueprint",
     dark: true,
@@ -488,6 +715,90 @@ export const THEMES: Record<ThemeName, AppTheme> = {
       warning: "#ffe38a",
     },
   },
+  deepSea: {
+    label: "Deep Sea",
+    dark: true,
+    backdrop: DEEP_SEA_BACKDROP,
+    terminal: {
+      background: "#062a40",
+      foreground: "#e0f7ff",
+      cursor: "#ff8fab",
+      cursorAccent: "#062a40",
+      selectionBackground: "#1f6f9a99",
+      black: "#0b3550",
+      red: "#ff6f91",
+      green: "#5ee6b0",
+      yellow: "#ffd166",
+      blue: "#66c7ff",
+      magenta: "#d59bff",
+      cyan: "#4fe3f0",
+      white: "#cdeaf5",
+      brightBlack: "#5d8aa3",
+      brightRed: "#ff9bb3",
+      brightGreen: "#93f2cb",
+      brightYellow: "#ffe099",
+      brightBlue: "#9fdcff",
+      brightMagenta: "#e6c1ff",
+      brightCyan: "#8ef0f7",
+      brightWhite: "#ffffff",
+    },
+    ui: {
+      background: "#062a40",
+      sidebar: "#04202f",
+      card: "#0a334d",
+      muted: "#0d3c58",
+      mutedForeground: "#8fbcd1",
+      accent: "#134a6b",
+      border: "#124663",
+      primary: "#ff8fab",
+      primaryForeground: "#062a40",
+      destructive: "#ff6f91",
+      success: "#5ee6b0",
+      warning: "#ffd166",
+    },
+  },
+  sunset: {
+    label: "Sunset",
+    dark: true,
+    backdrop: SUNSET_BACKDROP,
+    terminal: {
+      background: "#1f0d36",
+      foreground: "#ffeee2",
+      cursor: "#ffb057",
+      cursorAccent: "#1f0d36",
+      selectionBackground: "#7a2c6399",
+      black: "#2d1546",
+      red: "#ff6b6b",
+      green: "#9be38a",
+      yellow: "#ffcb6b",
+      blue: "#8fa8ff",
+      magenta: "#ff85c0",
+      cyan: "#7fe0e0",
+      white: "#f1dcd6",
+      brightBlack: "#7d5f93",
+      brightRed: "#ff9a9a",
+      brightGreen: "#bff0b2",
+      brightYellow: "#ffdd9c",
+      brightBlue: "#b6c6ff",
+      brightMagenta: "#ffb0d6",
+      brightCyan: "#a9ecec",
+      brightWhite: "#ffffff",
+    },
+    ui: {
+      background: "#1f0d36",
+      sidebar: "#170a29",
+      card: "#281244",
+      muted: "#33174f",
+      mutedForeground: "#b99bc4",
+      accent: "#42205f",
+      border: "#3a1b55",
+      primary: "#ff8a5b",
+      primaryForeground: "#1f0d36",
+      destructive: "#ff6b6b",
+      success: "#9be38a",
+      warning: "#ffcb6b",
+    },
+  },
   hanji: {
     label: "Hanji (한지)",
     dark: false,
@@ -528,6 +839,90 @@ export const THEMES: Record<ThemeName, AppTheme> = {
       destructive: "#b03a2e",
       success: "#4f7a28",
       warning: "#9a6b00",
+    },
+  },
+  cherryBlossom: {
+    label: "Cherry Blossom (벚꽃)",
+    dark: false,
+    backdrop: CHERRY_BLOSSOM_BACKDROP,
+    terminal: {
+      background: "#fdf0f4",
+      foreground: "#4a2c3a",
+      cursor: "#d6457a",
+      cursorAccent: "#fdf0f4",
+      selectionBackground: "#f4a6bd66",
+      black: "#4a2c3a",
+      red: "#c0304f",
+      green: "#3f7d4e",
+      yellow: "#9a6500",
+      blue: "#3b5ea8",
+      magenta: "#b03a7a",
+      cyan: "#2b7a83",
+      white: "#8a7280",
+      brightBlack: "#7a5c6a",
+      brightRed: "#d6457a",
+      brightGreen: "#4f9460",
+      brightYellow: "#b57a00",
+      brightBlue: "#5274c0",
+      brightMagenta: "#c4528f",
+      brightCyan: "#33909a",
+      brightWhite: "#a48d99",
+    },
+    ui: {
+      background: "#fdf0f4",
+      sidebar: "#f8e4eb",
+      card: "#fff6f9",
+      muted: "#f3dce5",
+      mutedForeground: "#85606f",
+      accent: "#f0d3de",
+      border: "#ead0da",
+      primary: "#d6457a",
+      primaryForeground: "#ffffff",
+      destructive: "#c0304f",
+      success: "#3f7d4e",
+      warning: "#9a6500",
+    },
+  },
+  morningSky: {
+    label: "Morning Sky",
+    dark: false,
+    backdrop: MORNING_SKY_BACKDROP,
+    terminal: {
+      background: "#eef6fd",
+      foreground: "#1f3448",
+      cursor: "#2f7bd6",
+      cursorAccent: "#eef6fd",
+      selectionBackground: "#9cc8f266",
+      black: "#1f3448",
+      red: "#c2363c",
+      green: "#2f7a3e",
+      yellow: "#8f6200",
+      blue: "#1f63b8",
+      magenta: "#8a45b0",
+      cyan: "#1a7a8c",
+      white: "#6c7f91",
+      brightBlack: "#4f6578",
+      brightRed: "#d9534f",
+      brightGreen: "#3d9450",
+      brightYellow: "#a87500",
+      brightBlue: "#2f7bd6",
+      brightMagenta: "#a15cc7",
+      brightCyan: "#2491a6",
+      brightWhite: "#8a9bab",
+    },
+    ui: {
+      background: "#eef6fd",
+      sidebar: "#e3eef8",
+      card: "#f7fbff",
+      muted: "#dbe8f4",
+      mutedForeground: "#5b7187",
+      accent: "#d4e4f3",
+      border: "#cddcea",
+      primary: "#2f7bd6",
+      primaryForeground: "#ffffff",
+      destructive: "#c2363c",
+      success: "#2f7a3e",
+      warning: "#8f6200",
     },
   },
 };
