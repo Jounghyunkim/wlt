@@ -32,6 +32,8 @@ HOW TO TEST WITHOUT A SERVER
    Double-click a text file to open it in the built-in editor.
 4. Press Ctrl+Shift+G to search text in all files of a folder.
 5. Click the gear icon at the bottom left (Settings) to change theme and font.
+6. Press Ctrl+Shift+N (Notes) and click "+". Type text, or paste an image (Ctrl+V);
+   the note saves automatically. Ctrl+mouse wheel changes the note text size.
 
 HOW TO TEST SSH (optional)
 - SSH, SFTP and port forwarding require an SSH server supplied by the user.

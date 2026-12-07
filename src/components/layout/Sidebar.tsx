@@ -98,7 +98,7 @@ export function Sidebar(props: SidebarProps) {
       ) : (
         <TerminalsView {...props} />
       )}
-      <p className="text-muted-foreground border-t px-3 py-1.5 text-[11px]">WLT v0.2.0 · by JohnnyStudio</p>
+      <p className="text-muted-foreground border-t px-3 py-1.5 text-[11px]">WLT v0.3.0 · by JohnnyStudio</p>
     </aside>
   );
 }

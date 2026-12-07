@@ -41,4 +41,10 @@
   <노트 id>.html    노트 내용 (이미지 포함)
 ```
 
+Microsoft Store에서 설치한 WLT는 Windows가 앱 데이터를 따로 보관하므로 위치가 다릅니다.
+
+```text
+%LOCALAPPDATA%\Packages\JohnnyStudio.WLT_<임의 문자열>\LocalCache\Local\com.wlt.terminal\notes\
+```
+
 이 폴더를 통째로 복사해 두면 백업이 됩니다. 비밀번호 같은 민감한 정보는 노트 대신 [SSH 세션의 비밀번호 저장](ssh-sessions.md#비밀번호-저장-windows-자격-증명-관리자)을 쓰세요. 노트는 암호화되지 않습니다.
