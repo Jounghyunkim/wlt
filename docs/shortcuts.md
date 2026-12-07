@@ -36,6 +36,7 @@
 | `Ctrl+S` | 저장 |
 | `Ctrl+F` / `Ctrl+H` | 찾기 / 바꾸기 |
 | `Alt+Z` | 줄 바꿈 켜기·끄기 |
+| `Ctrl+Shift+V` | Markdown · HTML 미리보기 ↔ 소스 |
 | `F1` | 명령 팔레트 |
 
 그 밖의 편집 단축키는 VS Code와 같습니다. → [10. 편집기](editor.md#주요-단축키-vs-code와-같음)

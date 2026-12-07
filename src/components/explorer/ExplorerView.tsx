@@ -12,6 +12,7 @@ import {
   ExternalLink,
   FileCode,
   FilePlus,
+  FolderInput,
   FolderOpen,
   FolderPlus,
   FolderRoot,
@@ -38,6 +39,14 @@ import {
   ContextMenuShortcut,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Dialog,
   DialogContent,
@@ -208,21 +217,23 @@ export function ExplorerView() {
     return tab?.target.type === "ssh" ? `ssh:${tab.target.sessionId}` : null;
   }, [target, tabs]);
 
-  // Start in the saved start folder (else the home folder), then load the root.
+  /** Key of the place whose saved root folder could not be opened (it then shows the "choose a root" screen). */
+  const [failedStart, setFailedStart] = useState<string | null>(null);
+
+  // Start in the saved root folder, then load the root. With no root folder chosen the tree stays empty and
+  // asks for one, except for unsaved SSH connections, which can't remember one and open the home folder.
   useEffect(() => {
     if (!isDesktop) return;
     const start = root === undefined && startKey ? useSettingsStore.getState().explorerStartDirs[startKey] : undefined;
+    if (root === undefined && startKey && !start) return;
     if (start) {
       fsApi
         .list(target, start)
         .then(() => setRoot(start, target))
-        .catch(() =>
-          fsApi.home(target).then((home) => {
-            setRoot(home, target);
-            setError(`시작 폴더를 열 수 없어 홈 폴더로 열었습니다: ${start}`);
-          }),
-        )
-        .catch((e) => setError(String(e)));
+        .catch(() => {
+          setFailedStart(key);
+          setError(`루트 폴더를 열 수 없습니다: ${start}`);
+        });
     } else if (root === undefined || root === "~" || root.startsWith("~/")) {
       // No root yet, or a shell-reported "~/dir" (title fallback): resolve against the home folder.
       fsApi
@@ -292,6 +303,7 @@ export function ExplorerView() {
   };
 
   const startCreate = (isDir: boolean, dir = contextDir()) => {
+    if (root === undefined) return;
     if (dir !== root) toggle(dir, true);
     setRenaming(null);
     setCreating({ parent: dir, isDir });
@@ -335,7 +347,7 @@ export function ExplorerView() {
 
   const paste = (dir = contextDir()) => {
     const cb = clipboard;
-    if (!cb) return;
+    if (!cb || root === undefined) return;
     const cross = targetKey(cb.target) !== key;
     const verb = cross ? (isLocal ? "다운로드" : "업로드") : cb.mode === "move" ? "이동" : "복사";
     void attempt(async () => {
@@ -409,21 +421,46 @@ export function ExplorerView() {
     update({ explorerStartDirs: { ...explorerStartDirs, [startKey]: dir } });
   };
 
-  /** Local: pick a folder in a Windows dialog. SSH: pin the folder being viewed. */
-  const chooseRoot = () =>
+  /** The root folder saved for this place, if any. */
+  const savedRoot = useSettingsStore((s) => (startKey ? s.explorerStartDirs[startKey] : undefined));
+
+  /** Makes `dir` the root: checks it opens, shows it, and starts there next time. */
+  const setRootFolder = (dir: string) =>
     attempt(async () => {
-      if (!isLocal) {
-        if (!root || !startKey) throw new Error("시작 폴더는 저장된 SSH 세션에서만 지정할 수 있습니다");
-        saveStartDir(root);
-        setInfo(`이 서버의 시작 폴더로 지정했습니다: ${root}`);
+      if (!startKey) throw new Error("저장되지 않은 SSH 연결은 루트 폴더를 기억할 수 없습니다. 세션을 저장한 뒤 지정하세요.");
+      const path = dir.trim();
+      if (!path) return;
+      await fsApi.list(target, path); // fails (and shows why) if it can't be opened
+      setRoot(path);
+      saveStartDir(path);
+      setFailedStart(null);
+      setInfo(`루트 폴더로 지정했습니다. 다음에도 이 폴더에서 시작합니다: ${path}`);
+    });
+
+  /** Local: Windows folder picker. SSH: type a path (there is no remote picker). */
+  const pickRootFolder = () =>
+    attempt(async () => {
+      if (isLocal) {
+        const dir = await openDialog({ directory: true, defaultPath: savedRoot ?? root ?? undefined, title: "탐색기 루트 폴더 선택" });
+        if (typeof dir === "string") await setRootFolder(dir);
         return;
       }
-      const dir = await openDialog({ directory: true, defaultPath: root || undefined, title: "탐색기 루트 폴더 선택" });
-      if (typeof dir !== "string") return;
-      setRoot(dir);
-      saveStartDir(dir);
-      setInfo(`루트 폴더로 설정했습니다. 다음에도 이 폴더에서 시작합니다.`);
+      const dir = prompt("이 서버에서 루트로 쓸 폴더 경로를 입력하세요.", savedRoot ?? root ?? "");
+      if (dir !== null) await setRootFolder(dir);
     });
+
+  const clearRootFolder = () =>
+    attempt(async () => {
+      if (!startKey) return;
+      const { [startKey]: _old, ...rest } = useSettingsStore.getState().explorerStartDirs;
+      useSettingsStore.getState().update({ explorerStartDirs: rest });
+      useExplorerStore.getState().clearRoot(target);
+      setFailedStart(null);
+      setInfo("루트 폴더 지정을 해제했습니다.");
+    });
+
+  /** Nothing to show yet: no root folder chosen for this place (or the saved one can't be opened). */
+  const needsRoot = isDesktop && root === undefined && !!startKey && (!savedRoot || failedStart === key);
 
   const goHome = () => attempt(async () => setRoot(await fsApi.home(target)));
 
@@ -566,15 +603,54 @@ export function ExplorerView() {
           <ToolbarButton label="상위 폴더" onClick={() => void goUp()}>
             <ArrowUp />
           </ToolbarButton>
-          <ToolbarButton label="홈 폴더" onClick={() => void goHome()}>
-            <Home />
-          </ToolbarButton>
-          <ToolbarButton
-            label={isLocal ? "루트 폴더 선택 (다음에도 이 폴더에서 시작)" : "지금 폴더를 이 서버의 시작 폴더로 지정"}
-            onClick={() => void chooseRoot()}
-          >
-            <FolderRoot />
-          </ToolbarButton>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="iconSm"
+                className="data-[state=open]:bg-accent size-6 shrink-0"
+                aria-label="루트 폴더"
+                title={savedRoot ? `루트 폴더: ${savedRoot}` : "루트 폴더 지정 (지정 안 됨)"}
+              >
+                <Home className={cn(savedRoot && "text-primary")} />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-64">
+              <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
+                {isLocal ? "내 PC의 탐색기 루트 폴더" : "이 서버(저장된 세션)의 루트 폴더"}
+                <span className={cn("block truncate pt-0.5", savedRoot ? "text-foreground font-mono" : "")}>
+                  {savedRoot ?? (startKey ? "지정 안 됨" : "지정 안 됨 (홈 폴더에서 시작)")}
+                </span>
+              </DropdownMenuLabel>
+              <DropdownMenuItem disabled={!savedRoot} onSelect={() => savedRoot && setRoot(savedRoot)}>
+                <FolderRoot />
+                루트 폴더로 이동
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void goHome()}>
+                <Home />
+                홈 폴더로 이동 (저장 안 함)
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem disabled={!startKey} onSelect={() => void pickRootFolder()}>
+                <FolderOpen />
+                {isLocal ? "폴더 선택…" : "경로 입력…"}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={!startKey || !root} onSelect={() => root && void setRootFolder(root)}>
+                <FolderInput />
+                지금 보고 있는 폴더를 루트로
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem disabled={!savedRoot} onSelect={() => void clearRootFolder()}>
+                <X />
+                지정 해제
+              </DropdownMenuItem>
+              {!startKey && (
+                <p className="text-muted-foreground px-2 py-1.5 text-[11px] leading-snug">
+                  저장되지 않은 SSH 연결은 루트 폴더를 기억할 수 없습니다.
+                </p>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
           <PathInput value={root ?? ""} placeholder={isLocal ? "내 PC (드라이브)" : "/"} onSubmit={(p) => setRoot(p)} />
         </div>
       </div>
@@ -611,6 +687,14 @@ export function ExplorerView() {
               dropDir === root && "bg-primary/5",
             )}
           >
+            {needsRoot && (
+              <RootGuide
+                isLocal={isLocal}
+                failed={failedStart === key ? savedRoot : undefined}
+                onPick={() => void pickRootFolder()}
+                onHome={() => void goHome()}
+              />
+            )}
             {rows.map((row, i) => {
               if (row.kind === "status") {
                 return (
@@ -715,9 +799,14 @@ export function ExplorerView() {
             </>
           )}
           {menuRow?.entry.isDir && (
-            <ContextMenuItem onSelect={() => setRoot(menuRow.entry.path)}>
-              <FolderOpen />이 폴더를 루트로
-            </ContextMenuItem>
+            <>
+              <ContextMenuItem onSelect={() => setRoot(menuRow.entry.path)}>
+                <FolderOpen />이 폴더부터 보기
+              </ContextMenuItem>
+              <ContextMenuItem disabled={!startKey} onSelect={() => void setRootFolder(menuRow.entry.path)}>
+                <FolderRoot />루트 폴더로 지정 (다음에도 여기서 시작)
+              </ContextMenuItem>
+            </>
           )}
           <ContextMenuItem
             onSelect={() => {
@@ -848,6 +937,53 @@ function ToolbarButton({ label, onClick, children }: { label: string; onClick: (
         {children}
       </Button>
     </Hint>
+  );
+}
+
+/** Shown instead of the tree until a root folder is chosen for this place. */
+function RootGuide({
+  isLocal,
+  failed,
+  onPick,
+  onHome,
+}: {
+  isLocal: boolean;
+  /** The saved root folder, when it could not be opened. */
+  failed?: string;
+  onPick: () => void;
+  onHome: () => void;
+}) {
+  return (
+    <div className="grid justify-items-center gap-3 px-4 py-8 text-center">
+      <FolderRoot className="text-muted-foreground size-10" strokeWidth={1.25} />
+      <div className="grid gap-1.5">
+        <p className="text-sm font-medium">{failed ? "루트 폴더를 열 수 없습니다" : "루트 폴더를 지정하세요"}</p>
+        <p className="text-muted-foreground text-xs leading-relaxed break-words">
+          {failed ? (
+            <>
+              <span className="font-mono">{failed}</span>
+              <br />
+              폴더가 없어졌거나 접근 권한이 없습니다. 다른 폴더를 지정하세요.
+            </>
+          ) : isLocal ? (
+            "탐색기에서 볼 폴더를 지정하면 다음에 WLT를 켜도 그 폴더에서 시작합니다."
+          ) : (
+            "이 서버에서 볼 폴더 경로를 지정하면 다음에 접속해도 그 폴더에서 시작합니다."
+          )}
+        </p>
+      </div>
+      <Button size="xs" onClick={onPick}>
+        <FolderOpen />
+        {isLocal ? "루트 폴더 선택…" : "루트 경로 입력…"}
+      </Button>
+      <ul className="text-muted-foreground grid gap-1 text-left text-[11px] leading-snug">
+        <li>· 나중에 바꾸려면 경로 칸 왼쪽의 <b className="text-foreground">홈</b> 버튼을 누르세요.</li>
+        <li>· 위 경로 칸에 경로를 입력해 잠깐 둘러볼 수도 있습니다 (저장되지 않음).</li>
+      </ul>
+      <button className="text-primary text-xs hover:underline" onClick={onHome}>
+        홈 폴더 둘러보기
+      </button>
+    </div>
   );
 }
 

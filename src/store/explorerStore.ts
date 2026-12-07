@@ -60,6 +60,8 @@ interface ExplorerState {
 
   setTarget: (target: FsTarget) => void;
   setRoot: (path: string, target?: FsTarget) => void;
+  /** Shows nothing for `target` (no root folder chosen). */
+  clearRoot: (target?: FsTarget) => void;
   load: (path: string, target?: FsTarget) => Promise<void>;
   /** Reloads `path` if it's cached (i.e. shown or was shown). */
   reload: (target: FsTarget, path: string) => Promise<void>;
@@ -109,6 +111,12 @@ export const useExplorerStore = create<ExplorerState>()((set, get) => ({
       roots: { ...s.roots, [targetKey(target)]: path },
       ...(sameTarget(target, s.target) ? { selection: [], cursor: null } : {}),
     })),
+
+  clearRoot: (target = get().target) =>
+    set((s) => {
+      const { [targetKey(target)]: _old, ...roots } = s.roots;
+      return { roots, ...(sameTarget(target, s.target) ? { selection: [], cursor: null } : {}) };
+    }),
 
   load: async (path, target = get().target) => {
     const key = dirKey(target, path);

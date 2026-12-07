@@ -1,7 +1,7 @@
 {
   "name": "wlt",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.3.1",
   "author": "JohnnyStudio",
   "type": "module",
   "scripts": {
@@ -39,7 +39,9 @@
     "@xterm/xterm": "^6.0.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "dompurify": "^3.4.15",
     "lucide-react": "^1.66.0",
+    "marked": "^14.0.0",
     "monaco-editor": "^0.57.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

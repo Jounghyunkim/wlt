@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, ExternalLink, Loader2, RotateCw, X } from "lucide-react";
+import { AlertTriangle, Code, Eye, ExternalLink, Loader2, RotateCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/tooltip";
+import { previewKindOf, usePreviewStore } from "@/store/previewStore";
+import { FilePreview } from "./FilePreview";
 import { isDesktop } from "@/lib/backend";
+import { cn } from "@/lib/utils";
 import { fsApi, type TextEncoding } from "@/lib/fs";
 import { THEMES, fontStack, type ThemeName } from "@/lib/themes";
 import { useExplorerStore } from "@/store/explorerStore";
@@ -80,6 +84,20 @@ export function EditorPane({ tab, visible, focused }: { tab: TerminalTab; visibl
 
   const settings = useSettingsStore();
   const setDirty = useTabStore((s) => s.setDirty);
+
+  // ── Rendered preview (Markdown / HTML) ────────────────────────────────────
+  const previewKind = previewKindOf(target.path);
+  const preview = usePreviewStore((s) => !!previewKind && !!s.on[tab.id]);
+  const togglePreview = usePreviewStore((s) => s.toggle);
+  /** Editor content the preview shows; follows typing while the preview is open. */
+  const [previewText, setPreviewText] = useState("");
+  const previewPaneRef = useRef<HTMLDivElement>(null);
+  const previewRef = useRef(preview);
+  previewRef.current = preview;
+  useEffect(() => {
+    if (preview && modelRef.current) setPreviewText(modelRef.current.getValue());
+  }, [preview, load.status]);
+  useEffect(() => () => usePreviewStore.getState().toggle(tab.id, false), [tab.id]);
 
   const updateDirty = useCallback(() => {
     const model = modelRef.current;
@@ -166,6 +184,7 @@ export function EditorPane({ tab, visible, focused }: { tab: TerminalTab; visibl
 
         model.onDidChangeContent(() => {
           updateDirty();
+          if (previewRef.current) setPreviewText(model!.getValue());
           setStatus((st) => ({ ...st, eol: eolOf(model!) }));
         });
         editor.onDidChangeCursorPosition((e) =>
@@ -178,6 +197,14 @@ export function EditorPane({ tab, visible, focused }: { tab: TerminalTab; visibl
           keybindings: [monaco.KeyMod.Alt | monaco.KeyCode.KeyZ],
           run: (ed) => ed.updateOptions({ wordWrap: ed.getRawOptions().wordWrap === "on" ? "off" : "on" }),
         });
+        if (previewKindOf(target.path)) {
+          editor.addAction({
+            id: "wlt.togglePreview",
+            label: "미리보기 전환",
+            keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyV],
+            run: () => usePreviewStore.getState().toggle(tab.id),
+          });
+        }
         editorRef.current = editor;
         modelRef.current = model;
         setLoad({ status: "ready" });
@@ -239,9 +266,9 @@ export function EditorPane({ tab, visible, focused }: { tab: TerminalTab; visibl
 
   useEffect(() => {
     if (!focused || load.status !== "ready") return;
-    const frame = requestAnimationFrame(() => editorRef.current?.focus());
+    const frame = requestAnimationFrame(() => (preview ? previewPaneRef.current?.focus() : editorRef.current?.focus()));
     return () => cancelAnimationFrame(frame);
-  }, [focused, load.status, visible]);
+  }, [focused, load.status, visible, preview]);
 
   useEffect(() => {
     if (!notice) return;
@@ -302,6 +329,47 @@ export function EditorPane({ tab, visible, focused }: { tab: TerminalTab; visibl
               </Button>
             </div>
           </div>
+        )}
+        {previewKind && load.status === "ready" && (
+          <>
+            {preview && (
+              <div
+                ref={previewPaneRef}
+                tabIndex={-1}
+                className="absolute inset-0 z-10 outline-none"
+                onKeyDown={(e) => {
+                  if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === "KeyV") {
+                    e.preventDefault();
+                    togglePreview(tab.id, false);
+                  } else if ((e.ctrlKey || e.metaKey) && e.code === "KeyS") {
+                    e.preventDefault();
+                    void saveRef.current();
+                  }
+                }}
+              >
+                <FilePreview
+                  kind={previewKind}
+                  text={previewText}
+                  fs={target.fs}
+                  path={target.path}
+                  monaco={monacoRef.current}
+                  background={THEMES[settings.theme].terminal.background ?? THEMES[settings.theme].ui.background}
+                />
+              </div>
+            )}
+            <Hint label={preview ? "소스 보기 (Ctrl+Shift+V)" : "미리보기 (Ctrl+Shift+V)"} side="left">
+              <button
+                onClick={() => togglePreview(tab.id)}
+                className={cn(
+                  "bg-card/90 hover:bg-accent absolute top-2 z-20 flex h-7 items-center gap-1.5 rounded-md border px-2 text-xs shadow-sm backdrop-blur",
+                  preview ? "right-5" : "right-[120px]",
+                )}
+              >
+                {preview ? <Code className="size-3.5" /> : <Eye className="size-3.5" />}
+                {preview ? "소스" : "미리보기"}
+              </button>
+            </Hint>
+          </>
         )}
       </div>
 

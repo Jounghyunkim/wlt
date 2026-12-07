@@ -68,6 +68,8 @@ export interface Settings {
 }
 
 export const SIDEBAR_MIN_WIDTH = 180;
+/** Default width up to 0.3.0; settings still at it move to the new default (see `migrate`). */
+const OLD_DEFAULT_SIDEBAR_WIDTH = 256;
 
 export const NOTE_FONT_MIN = 10;
 export const NOTE_FONT_MAX = 32;
@@ -88,7 +90,7 @@ export const DEFAULT_SETTINGS: Settings = {
   closeTabOnExit: true,
   noteFontSize: 14,
   defaultShell: "",
-  sidebarWidth: 256,
+  sidebarWidth: 320,
   sidebarView: "terminals",
   sidebarSide: "left",
   logEnabled: false,
@@ -135,7 +137,13 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: "wlt.settings",
-      version: 1,
+      version: 2,
+      migrate: (persisted, version) => {
+        const state = (persisted ?? {}) as Partial<Settings>;
+        // v2: wider default sidebar. Only a width the user never changed follows it.
+        if (version < 2 && state.sidebarWidth === OLD_DEFAULT_SIDEBAR_WIDTH) state.sidebarWidth = DEFAULT_SETTINGS.sidebarWidth;
+        return state as SettingsState;
+      },
       partialize: ({ update: _u, reset: _r, zoom: _z, ...settings }) => settings,
     },
   ),

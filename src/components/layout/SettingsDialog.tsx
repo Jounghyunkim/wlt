@@ -256,7 +256,7 @@ function ExplorerStartDir() {
   };
 
   return (
-    <Field label="탐색기 시작 폴더 (로컬 PC, 비워 두면 홈 폴더)">
+    <Field label="탐색기 루트 폴더 (로컬 PC, 비워 두면 탐색기에서 지정)">
       <div className="flex gap-2">
         <Input
           value={local}
@@ -269,7 +269,7 @@ function ExplorerStartDir() {
           variant="outline"
           disabled={!isDesktop}
           onClick={() =>
-            void openDialog({ directory: true, defaultPath: local || undefined, title: "탐색기 시작 폴더 선택" }).then(
+            void openDialog({ directory: true, defaultPath: local || undefined, title: "탐색기 루트 폴더 선택" }).then(
               (dir) => typeof dir === "string" && setLocal(dir),
             )
           }
@@ -280,7 +280,7 @@ function ExplorerStartDir() {
       </div>
       {remote > 0 && (
         <p className="text-muted-foreground flex items-center gap-2 text-xs">
-          SSH 서버 시작 폴더 {remote}개 저장됨
+          SSH 서버 루트 폴더 {remote}개 저장됨
           <button
             className="text-primary hover:underline"
             onClick={() => update({ explorerStartDirs: local ? { local } : {} })}

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="Placeholder image">
+  <!-- Placeholder for the About dialog's hidden page; replace this file with the real picture. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b1b4f"/>
+      <stop offset="0.6" stop-color="#7a3e8e"/>
+      <stop offset="1" stop-color="#f29e6d"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffe9b0"/>
+      <stop offset="1" stop-color="#ffb36b"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#sky)"/>
+  <g fill="#fff" opacity="0.8">
+    <circle cx="70" cy="60" r="1.6"/><circle cx="160" cy="35" r="1.2"/><circle cx="250" cy="80" r="1.4"/>
+    <circle cx="420" cy="45" r="1.3"/><circle cx="520" cy="90" r="1.6"/><circle cx="590" cy="30" r="1.1"/>
+    <circle cx="330" cy="25" r="1"/><circle cx="110" cy="120" r="1"/><circle cx="470" cy="130" r="1.1"/>
+  </g>
+  <circle cx="320" cy="255" r="78" fill="url(#sun)"/>
+  <path d="M0 290 L110 220 L200 270 L300 200 L400 265 L500 215 L640 285 L640 400 L0 400Z" fill="#3a2350"/>
+  <path d="M0 330 L140 280 L260 320 L380 270 L520 325 L640 290 L640 400 L0 400Z" fill="#221433"/>
+  <rect x="236" y="352" width="168" height="30" rx="15" fill="#000" opacity="0.35"/>
+  <text x="320" y="373" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="14" font-weight="600" fill="#fff" letter-spacing="2">DUMMY IMAGE</text>
+</svg>

@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronRight, NotebookPen, Pencil, Plus, Trash2 } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ChevronRight, NotebookPen, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { ViewHeader } from "@/components/layout/ViewHeader";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Hint } from "@/components/ui/tooltip";
 import { backend } from "@/lib/backend";
@@ -45,6 +46,53 @@ registerDrop("note", (payload, el, x, y) => {
   })();
 });
 
+/** Plain text of a note body, for searching (tags dropped, line breaks kept as spaces, entities decoded). */
+const textCache = new Map<string, string>();
+function noteText(html: string): string {
+  let text = textCache.get(html);
+  if (text === undefined) {
+    // Line breaks (<br>, a <div>/<p> starting or ending) and images separate words.
+    const spaced = html.replace(/<\/?(br|div|p)\b[^>]*>|<img [^>]*>/gi, " ");
+    text = (new DOMParser().parseFromString(spaced, "text/html").body.textContent ?? "").replace(/\s+/g, " ").trim();
+    if (textCache.size > 500) textCache.clear();
+    textCache.set(html, text);
+  }
+  return text;
+}
+
+/** Search words: every one must appear (in the title or the text), ignoring case. */
+const termsOf = (query: string) => query.toLowerCase().split(/\s+/).filter(Boolean);
+
+/** A short piece of `text` around the first match, or null when no term is in it. */
+function snippetOf(text: string, terms: string[]): string | null {
+  const lower = text.toLowerCase();
+  const at = Math.min(...terms.map((t) => lower.indexOf(t)).filter((i) => i >= 0));
+  if (!Number.isFinite(at)) return null;
+  const start = Math.max(0, at - 20);
+  const end = Math.min(text.length, at + 80);
+  return `${start > 0 ? "…" : ""}${text.slice(start, end)}${end < text.length ? "…" : ""}`;
+}
+
+/** `text` with the search words marked. */
+function Highlight({ text, terms }: { text: string; terms: string[] }) {
+  if (!terms.length) return <>{text}</>;
+  const escaped = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const parts = text.split(new RegExp(`(${escaped.join("|")})`, "gi"));
+  return (
+    <>
+      {parts.map((part, i) =>
+        i % 2 ? (
+          <mark key={i} className="bg-primary/30 text-foreground rounded-[2px]">
+            {part}
+          </mark>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
+
 /** Sidebar view: the user's notes, created, unfolded and edited right in the list. */
 export function NotesView() {
   const notes = useNoteStore((s) => s.notes);
@@ -56,7 +104,40 @@ export function NotesView() {
     void useNoteStore.getState().load().catch(() => {});
   }, []);
 
-  const create = () => void useNoteStore.getState().create().catch(() => {});
+  const create = () => {
+    setQuery("");
+    void useNoteStore.getState().create().catch(() => {});
+  };
+
+  // ── Search (titles and note text) ─────────────────────────────────────────
+  const [query, setQuery] = useState("");
+  const terms = useMemo(() => termsOf(query), [query]);
+  const bodies = useNoteStore((s) => s.bodies);
+  /** Notes whose text could not be read for searching. */
+  const [unreadable, setUnreadable] = useState(0);
+  // The list only loads a note's text when it is opened; searching needs all of it.
+  useEffect(() => {
+    if (!terms.length) return;
+    const { notes: all, bodies: have, loadBody } = useNoteStore.getState();
+    const missing = all.filter((n) => have[n.id] === undefined);
+    if (!missing.length) return;
+    void Promise.allSettled(missing.map((n) => loadBody(n.id))).then((r) =>
+      setUnreadable(r.filter((x) => x.status === "rejected").length),
+    );
+  }, [terms.length > 0, notes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const results = useMemo(() => {
+    if (!terms.length) return null;
+    return notes.flatMap((note) => {
+      const body = bodies[note.id];
+      const text = body === undefined ? "" : noteText(body);
+      const haystack = `${note.title} ${text}`.toLowerCase();
+      if (!terms.every((t) => haystack.includes(t))) return [];
+      // A title taken from the first line is already shown above; excerpt the rest.
+      const rest = note.autoTitle && text.startsWith(note.title) ? text.slice(note.title.length).trimStart() : text;
+      return [{ note, snippet: snippetOf(rest, terms) }];
+    });
+  }, [terms, notes, bodies]);
+  const searching = results !== null && notes.some((n) => bodies[n.id] === undefined) && !unreadable;
 
   const fontSize = useSettingsStore((s) => s.noteFontSize);
   const listRef = useRef<HTMLDivElement>(null);
@@ -105,6 +186,30 @@ export function NotesView() {
         </Hint>
       </ViewHeader>
 
+      {notes.length > 0 && (
+        <div className="relative px-2 pb-2">
+          <Search className="text-muted-foreground pointer-events-none absolute top-2 left-4 size-3.5" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+            placeholder="노트 검색 (제목 · 내용)"
+            aria-label="노트 검색"
+            className="h-7 pr-7 pl-7 text-xs"
+          />
+          {query && (
+            <button
+              aria-label="검색어 지우기"
+              title="검색어 지우기 (Esc)"
+              onClick={() => setQuery("")}
+              className="text-muted-foreground hover:text-foreground absolute top-1.5 right-3.5 rounded p-0.5"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
+        </div>
+      )}
+
       <div
         ref={listRef}
         className="relative flex min-h-0 flex-1 flex-col"
@@ -127,18 +232,27 @@ export function NotesView() {
         {writeError && !failed && <p className="text-destructive px-4 py-2 text-xs">저장하지 못했습니다: {writeError}</p>}
 
         {loaded && !failed && notes.length === 0 && (
-          <div className="text-muted-foreground px-4 py-6 text-center text-xs leading-relaxed">
-            노트가 없습니다.
-            <br />
-            <button className="text-primary mt-1 hover:underline" onClick={create}>
-              새 노트 만들기
-            </button>
+          <div className="grid justify-items-center gap-3 px-4 py-6 text-center">
+            <p className="text-muted-foreground text-xs">노트가 없습니다.</p>
+            <Button size="xs" onClick={create}>
+              <Plus />새 노트 만들기
+            </Button>
           </div>
         )}
 
+        {results !== null && (
+          <p className="text-muted-foreground px-4 pb-1 text-[11px]">
+            {searching ? "검색 중…" : `${results.length}개 찾음`}
+            {unreadable > 0 && ` · ${unreadable}개 노트는 내용을 읽지 못해 제목만 검색했습니다`}
+          </p>
+        )}
+        {results?.length === 0 && !searching && (
+          <p className="text-muted-foreground px-4 py-4 text-center text-xs">'{query.trim()}'에 맞는 노트가 없습니다.</p>
+        )}
+
         <div className="px-2 pt-1 pb-4">
-          {notes.map((note) => (
-            <NoteItem key={note.id} note={note} />
+          {(results ?? notes.map((note) => ({ note, snippet: null }))).map(({ note, snippet }) => (
+            <NoteItem key={note.id} note={note} terms={terms} snippet={snippet} />
           ))}
         </div>
       </ScrollArea>
@@ -154,7 +268,7 @@ function formatDate(ms: number) {
     : d.toLocaleDateString();
 }
 
-function NoteItem({ note }: { note: NoteMeta }) {
+function NoteItem({ note, terms, snippet }: { note: NoteMeta; terms: string[]; snippet: string | null }) {
   const open = useNoteStore((s) => !!s.expanded[note.id]);
   const body = useNoteStore((s) => s.bodies[note.id]);
   const [renaming, setRenaming] = useState(false);
@@ -208,7 +322,12 @@ function NoteItem({ note }: { note: NoteMeta }) {
                 setRenaming(true);
               }}
             >
-              {note.title}
+              <Highlight text={note.title} terms={terms} />
+            </div>
+          )}
+          {snippet && !open && (
+            <div className="text-muted-foreground line-clamp-2 text-xs break-all">
+              <Highlight text={snippet} terms={terms} />
             </div>
           )}
           <div className="text-muted-foreground text-[11px]">{formatDate(note.updatedAt)}</div>

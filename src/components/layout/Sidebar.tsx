@@ -98,7 +98,7 @@ export function Sidebar(props: SidebarProps) {
       ) : (
         <TerminalsView {...props} />
       )}
-      <p className="text-muted-foreground border-t px-3 py-1.5 text-[11px]">WLT v0.3.0 · by JohnnyStudio</p>
+      <p className="text-muted-foreground border-t px-3 py-1.5 text-[11px]">WLT v0.3.1 · by JohnnyStudio</p>
     </aside>
   );
 }
@@ -147,12 +147,11 @@ function TerminalsView({ shells, onOpenShell, onConnect, onNewSession, onEditSes
         </div>
 
         {sessions.length === 0 && (
-          <div className="text-muted-foreground px-4 py-6 text-center text-xs leading-relaxed">
-            저장된 세션이 없습니다.
-            <br />
-            <button className="text-primary mt-1 hover:underline" onClick={onNewSession}>
-              새 SSH 세션 추가
-            </button>
+          <div className="grid justify-items-center gap-3 px-4 py-6 text-center">
+            <p className="text-muted-foreground text-xs">저장된 세션이 없습니다.</p>
+            <Button size="xs" onClick={onNewSession}>
+              <Plus />새 SSH 세션 추가
+            </Button>
           </div>
         )}
 

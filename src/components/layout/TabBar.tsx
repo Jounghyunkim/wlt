@@ -3,7 +3,9 @@ import {
   Check,
   ClipboardCopy,
   Columns2,
+  Code,
   Copy,
+  Eye,
   Lock,
   LockOpen,
   Palette,
@@ -52,6 +54,7 @@ import { terminalRegistry } from "@/lib/terminalRegistry";
 import { cn } from "@/lib/utils";
 import { groupSessions, useSessionStore, type SshSession } from "@/store/sessionStore";
 import { orderShells, useSettingsStore } from "@/store/settingsStore";
+import { previewKindOf, usePreviewStore } from "@/store/previewStore";
 import { useTabStore, type TabStatus } from "@/store/tabStore";
 
 const STATUS_COLOR: Record<TabStatus, string> = {
@@ -334,6 +337,23 @@ function TabThemeMenu({ tabId }: { tabId: string }) {
   );
 }
 
+/** Tab menu → "미리보기" / "소스 보기" for Markdown and HTML files. */
+function PreviewMenuItem({ tabId }: { tabId: string }) {
+  const on = usePreviewStore((s) => !!s.on[tabId]);
+  return (
+    <ContextMenuItem
+      onSelect={() => {
+        useTabStore.getState().setActiveTab(tabId);
+        usePreviewStore.getState().toggle(tabId);
+      }}
+    >
+      {on ? <Code /> : <Eye />}
+      {on ? "소스 보기" : "미리보기"}
+      <ContextMenuShortcut>Ctrl+Shift+V</ContextMenuShortcut>
+    </ContextMenuItem>
+  );
+}
+
 /** Right-click menu of a tab. */
 function TabMenu({ tabId, editorPath, locked, canCloseOthers, onRename, children }: TabMenuProps) {
   const { duplicateTab, reconnectTab, closeOtherTabs, closeTab, toggleLock, setActiveTab } = useTabStore.getState();
@@ -361,6 +381,7 @@ function TabMenu({ tabId, editorPath, locked, canCloseOthers, onRename, children
               저장
               <ContextMenuShortcut>Ctrl+S</ContextMenuShortcut>
             </ContextMenuItem>
+            {previewKindOf(editorPath) && <PreviewMenuItem tabId={tabId} />}
             <ContextMenuItem onSelect={() => void navigator.clipboard.writeText(editorPath)}>
               <Copy />
               경로 복사

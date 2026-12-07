@@ -147,7 +147,7 @@ cd src-tauri && cargo test --lib
 결과물:
 
 - 실행 파일: `src-tauri/target/release/wlt.exe` (같은 폴더의 `WebView2Loader.dll` 필요)
-- 설치 파일: `src-tauri/target/release/bundle/nsis/WLT_0.3.0_x64-setup.exe`
+- 설치 파일: `src-tauri/target/release/bundle/nsis/WLT_0.3.1_x64-setup.exe`
 
 > WLT가 실행 중이면 `wlt.exe`·`WebView2Loader.dll`을 덮어쓸 수 없어 빌드가 `os error 5/32`로 실패합니다. 창을 닫고 빌드하거나, 실행 중인 파일의 이름을 바꾼 뒤(예: `wlt.old.exe`) 빌드하세요. Windows는 실행 중인 파일의 이름 변경은 허용합니다.
 
