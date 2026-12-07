@@ -46,6 +46,9 @@ function webglEnabledFor(webglSetting: boolean, theme: ThemeName): boolean {
   return webglSetting && !THEMES[theme].backdrop;
 }
 
+/** A shell that quits with an error sooner than this keeps its tab (see onExit). */
+const MIN_SESSION_MS_FOR_CLOSE = 3000;
+
 function xtermOptions(s: Settings): ITerminalOptions {
   return {
     theme: terminalColors(s.theme),
@@ -363,6 +366,8 @@ export function Terminal({ tab, visible, focused }: TerminalProps) {
     // Listener registration is async; anything that resolves after cleanup is released immediately.
     const track = (unlisten: UnlistenFn) => (cancelled ? unlisten() : unlisteners.push(unlisten));
     let resizeTimer: number | undefined;
+    /** When the shell / SSH session came up; null until then. */
+    let openedAt: number | null = null;
 
     const resizeSub = term.onResize(({ cols, rows }) => {
       window.clearTimeout(resizeTimer);
@@ -415,6 +420,18 @@ export function Terminal({ tab, visible, focused }: TerminalProps) {
       );
       track(
         await backend.onExit(connId, ({ code, reason }) => {
+          // The shell ended itself (`exit`): an exit status and no failure reason.
+          // A non-zero status right after start is more likely a broken shell
+          // than the user typing `exit`, so that tab stays to show its output.
+          const shellExited = code !== null && !reason && openedAt !== null;
+          const lived = openedAt !== null && Date.now() - openedAt >= MIN_SESSION_MS_FOR_CLOSE;
+          if (shellExited && (code === 0 || lived) && useSettingsStore.getState().closeTabOnExit) {
+            const current = useTabStore.getState().tabs.find((t) => t.id === tab.id);
+            if (current && !current.locked && !current.parkedAt) {
+              useTabStore.getState().closeTab(tab.id, { keep: false });
+              return;
+            }
+          }
           const detail = reason ?? (code !== null ? `exit code ${code}` : "connection closed");
           term.write(`\r\n\x1b[90m[${detail}] — Enter 키를 누르면 다시 연결합니다.\x1b[0m\r\n`);
           setStatus(tab.id, "closed");
@@ -458,6 +475,7 @@ export function Terminal({ tab, visible, focused }: TerminalProps) {
           // In case the whole greeting arrived before "connected" was known.
           window.setTimeout(() => !cancelled && sendIntegration(0), 1500);
         }
+        openedAt = Date.now();
         if (!cancelled) setStatus(tab.id, "connected");
       } catch (e) {
         if (cancelled) return;

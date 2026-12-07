@@ -200,6 +200,11 @@ export function SettingsDialog({ open, onOpenChange, shells }: SettingsDialogPro
             onChange={(v) => s.update({ copyOnSelect: v })}
           />
           <Toggle
+            label="셸 종료(exit) 시 탭 닫기"
+            checked={s.closeTabOnExit}
+            onChange={(v) => s.update({ closeTabOnExit: v })}
+          />
+          <Toggle
             label="WebGL 렌더러 (GPU 가속)"
             checked={s.webgl}
             onChange={(v) => s.update({ webgl: v })}

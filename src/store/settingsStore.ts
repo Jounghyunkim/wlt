@@ -16,6 +16,12 @@ export interface Settings {
   ligatures: boolean;
   webgl: boolean;
   copyOnSelect: boolean;
+  /**
+   * Close the tab when its shell ends by itself (`exit`, `logout`). A dropped
+   * connection, or a shell that fails right at startup, keeps the tab with a
+   * "press Enter to reconnect" line so the error stays readable.
+   */
+  closeTabOnExit: boolean;
   /** Command line used for new local tabs; empty = backend default. */
   defaultShell: string;
   /** Sidebar width in px, adjusted by dragging its inner edge. */
@@ -73,6 +79,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ligatures: true,
   webgl: true,
   copyOnSelect: true,
+  closeTabOnExit: true,
   defaultShell: "",
   sidebarWidth: 256,
   sidebarView: "terminals",
