@@ -36,13 +36,19 @@ function terminalColors(name: ThemeName): ITheme {
   return { ...terminal, background: `${(terminal.background ?? "#000000").slice(0, 7)}00` };
 }
 
+/**
+ * Pattern / image themes use the DOM renderer. WebGL would need
+ * `allowTransparency`, which rasterizes glyphs onto a transparent canvas: text
+ * turns thin and washed out (every font looks alike on light themes); without
+ * it, inverse text over a transparent background disappears.
+ */
+function webglEnabledFor(webglSetting: boolean, theme: ThemeName): boolean {
+  return webglSetting && !THEMES[theme].backdrop;
+}
+
 function xtermOptions(s: Settings): ITerminalOptions {
   return {
     theme: terminalColors(s.theme),
-    // Only for pattern / image themes. With it on, the WebGL renderer rasterizes
-    // glyphs onto a transparent canvas, which makes dark-on-light text thin and
-    // washed out — every font then looks alike on light themes.
-    allowTransparency: !!THEMES[s.theme].backdrop,
     // Light backgrounds wash out dim ANSI colors (e.g. yellow, "white"); xterm darkens them as needed.
     minimumContrastRatio: THEMES[s.theme].dark ? 1 : 4.5,
     fontFamily: fontStack(s.fontFamily),
@@ -223,7 +229,7 @@ export function Terminal({ tab, visible, focused }: TerminalProps) {
           console.warn("ligatures addon failed", e);
         }
       }
-      if (s.webgl) enableWebgl(term);
+      if (webglEnabledFor(s.webgl, tab.theme ?? s.theme)) enableWebgl(term);
       termRef.current = term;
       safeFit();
       setReady(true);
@@ -573,7 +579,7 @@ export function Terminal({ tab, visible, focused }: TerminalProps) {
       const { scrollback, ...rest } = xtermOptions({ ...settings, fontSize, theme });
       Object.assign(term.options, rest);
       if (term.options.scrollback !== scrollback) term.options.scrollback = scrollback;
-      if (settings.webgl) enableWebgl(term);
+      if (webglEnabledFor(settings.webgl, theme)) enableWebgl(term);
       else if (webglRef.current) {
         webglRef.current.dispose();
         webglRef.current = null;
