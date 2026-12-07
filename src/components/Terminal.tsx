@@ -39,6 +39,10 @@ function terminalColors(name: ThemeName): ITheme {
 function xtermOptions(s: Settings): ITerminalOptions {
   return {
     theme: terminalColors(s.theme),
+    // Only for pattern / image themes. With it on, the WebGL renderer rasterizes
+    // glyphs onto a transparent canvas, which makes dark-on-light text thin and
+    // washed out — every font then looks alike on light themes.
+    allowTransparency: !!THEMES[s.theme].backdrop,
     // Light backgrounds wash out dim ANSI colors (e.g. yellow, "white"); xterm darkens them as needed.
     minimumContrastRatio: THEMES[s.theme].dark ? 1 : 4.5,
     fontFamily: fontStack(s.fontFamily),
@@ -174,8 +178,6 @@ export function Terminal({ tab, visible, focused }: TerminalProps) {
     const term = new XTerm({
       ...xtermOptions({ ...s, theme: tab.theme ?? s.theme }),
       allowProposedApi: true,
-      // Needed for pattern / image themes; only settable at creation, so always on.
-      allowTransparency: true,
       macOptionIsMeta: true,
       rightClickSelectsWord: false,
       // Local shells run inside ConPTY; tells xterm how the PTY wraps lines.
