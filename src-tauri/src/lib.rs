@@ -5,6 +5,7 @@ mod forward;
 mod history;
 mod local;
 mod logger;
+mod notes;
 mod search;
 mod ssh;
 mod state;
@@ -85,6 +86,12 @@ pub fn run() {
             history::history_save_snapshot,
             history::history_load_snapshot,
             history::history_delete_snapshots,
+            notes::notes_load_index,
+            notes::notes_save_index,
+            notes::note_load,
+            notes::note_save,
+            notes::note_delete,
+            notes::note_read_image,
             files::fs_open,
             files::fs_reveal,
         ])

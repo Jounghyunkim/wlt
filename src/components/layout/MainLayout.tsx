@@ -126,6 +126,7 @@ export function MainLayout() {
       else if (e.shiftKey && e.code === "KeyE") showSidebarView("explorer");
       else if (e.shiftKey && e.code === "KeyH") showSidebarView("history");
       else if (e.shiftKey && e.code === "KeyG") showSidebarView("search");
+      else if (e.shiftKey && e.code === "KeyN") showSidebarView("notes");
       else handled = false;
       if (handled) e.preventDefault();
     };
@@ -223,6 +224,7 @@ function EmptyState({ onLocal, onNewSession }: { onLocal: () => void; onNewSessi
           ["Ctrl+Shift+E", "파일 탐색기"],
           ["Ctrl+Shift+H", "세션 히스토리"],
           ["Ctrl+Shift+G", "파일 내용 검색"],
+          ["Ctrl+Shift+N", "노트"],
           ["탭 드래그 → 가장자리", "화면 분할"],
           ["Ctrl+Shift+F", "터미널 검색"],
           ["Ctrl+Shift+C / V", "복사 / 붙여넣기"],

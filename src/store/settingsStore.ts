@@ -3,7 +3,7 @@ import { persist } from "zustand/middleware";
 import type { FontFamily, ThemeName } from "@/lib/themes";
 
 export type CursorStyle = "block" | "bar" | "underline";
-export type SidebarView = "terminals" | "explorer" | "history" | "search";
+export type SidebarView = "terminals" | "explorer" | "history" | "search" | "notes";
 
 export interface Settings {
   theme: ThemeName;
@@ -22,6 +22,8 @@ export interface Settings {
    * "press Enter to reconnect" line so the error stays readable.
    */
   closeTabOnExit: boolean;
+  /** Text size of note bodies in px, changed with Ctrl+wheel over the notes view. */
+  noteFontSize: number;
   /** Command line used for new local tabs; empty = backend default. */
   defaultShell: string;
   /** Sidebar width in px, adjusted by dragging its inner edge. */
@@ -66,6 +68,10 @@ export interface Settings {
 }
 
 export const SIDEBAR_MIN_WIDTH = 180;
+
+export const NOTE_FONT_MIN = 10;
+export const NOTE_FONT_MAX = 32;
+export const clampNoteFontSize = (px: number) => Math.min(NOTE_FONT_MAX, Math.max(NOTE_FONT_MIN, Math.round(px)));
 export const SIDEBAR_MAX_WIDTH = 600;
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -80,6 +86,7 @@ export const DEFAULT_SETTINGS: Settings = {
   webgl: true,
   copyOnSelect: true,
   closeTabOnExit: true,
+  noteFontSize: 14,
   defaultShell: "",
   sidebarWidth: 256,
   sidebarView: "terminals",

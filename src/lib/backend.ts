@@ -108,6 +108,15 @@ export const backend = {
   /** `keep: true` deletes every snapshot NOT in `ids`. */
   historyDeleteSnapshots: (ids: string[], keep: boolean) => invoke<void>("history_delete_snapshots", { ids, keep }),
 
+  /** Sidebar notes (notes.rs): a JSON index plus one HTML body per note. */
+  notesLoadIndex: () => invoke<string | null>("notes_load_index"),
+  notesSaveIndex: (data: string) => invoke<void>("notes_save_index", { data }),
+  noteLoad: (id: string) => invoke<string | null>("note_load", { id }),
+  noteSave: (id: string, html: string) => invoke<void>("note_save", { id, html }),
+  noteDelete: (id: string) => invoke<void>("note_delete", { id }),
+  /** Raw bytes of a local image file dropped onto a note. */
+  noteReadImage: (path: string) => invoke<ArrayBuffer>("note_read_image", { path }),
+
   onOutput: (id: string, cb: (data: string) => void): Promise<UnlistenFn> =>
     listen<string>(`terminal-output-${id}`, (e) => cb(e.payload)),
 

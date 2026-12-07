@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { ExplorerView } from "@/components/explorer/ExplorerView";
 import { HistoryView } from "@/components/history/HistoryView";
+import { NotesView } from "@/components/notes/NotesView";
 import { SearchView } from "@/components/search/SearchView";
 import { ViewHeader } from "./ViewHeader";
 import { Button } from "@/components/ui/button";
@@ -86,7 +87,17 @@ export function Sidebar(props: SidebarProps) {
       style={{ width: sidebarWidth }}
     >
       <ResizeHandle side={side} />
-      {view === "explorer" ? <ExplorerView /> : view === "history" ? <HistoryView /> : view === "search" ? <SearchView /> : <TerminalsView {...props} />}
+      {view === "explorer" ? (
+        <ExplorerView />
+      ) : view === "history" ? (
+        <HistoryView />
+      ) : view === "search" ? (
+        <SearchView />
+      ) : view === "notes" ? (
+        <NotesView />
+      ) : (
+        <TerminalsView {...props} />
+      )}
       <p className="text-muted-foreground border-t px-3 py-1.5 text-[11px]">WLT v0.2.0 · by JohnnyStudio</p>
     </aside>
   );

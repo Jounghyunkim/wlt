@@ -91,6 +91,27 @@
   scrollbar-color: var(--accent) transparent;
 }
 
+/* Note bodies, unfolded and edited in the sidebar list. */
+.note-body {
+  /* Set on the notes view; Ctrl+wheel changes it (settings: noteFontSize). */
+  font-size: var(--note-font-size, 14px);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.note-body img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 4px 0;
+  border-radius: 4px;
+}
+.note-body[contenteditable="true"]:empty::before {
+  content: attr(data-placeholder);
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+
 .xterm {
   padding: 6px 0 0 8px;
   height: 100%;

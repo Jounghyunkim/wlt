@@ -294,6 +294,7 @@ export function Terminal({ tab, visible, focused }: TerminalProps) {
           case "KeyE":
           case "KeyH":
           case "KeyG":
+          case "KeyN":
           case "Backslash":
             return false;
         }

@@ -1,4 +1,4 @@
-import { Files, History, ScreenShare, Search, Settings, type LucideIcon } from "lucide-react";
+import { Files, History, NotebookPen, ScreenShare, Search, Settings, type LucideIcon } from "lucide-react";
 import { JohnnyMark } from "@/components/Brand";
 import { Hint } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -10,6 +10,7 @@ const VIEWS: { view: SidebarView; icon: LucideIcon; label: string }[] = [
   { view: "explorer", icon: Files, label: "탐색기 (Ctrl+Shift+E)" },
   { view: "history", icon: History, label: "세션 히스토리 (Ctrl+Shift+H)" },
   { view: "search", icon: Search, label: "파일 내용 검색 (Ctrl+Shift+G)" },
+  { view: "notes", icon: NotebookPen, label: "노트 (Ctrl+Shift+N)" },
 ];
 
 /** Shows `view`, or hides the sidebar when that view is already showing (VS Code behaviour). */
